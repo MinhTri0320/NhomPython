@@ -306,7 +306,8 @@
       grid.innerHTML = `<div class="card text-center" style="grid-column: 1 / -1;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải việc làm mới nhất...</div>`;
 
       try {
-        const jobs = await api("/api/jobs");
+        const res = await api("/api/jobs?page=1&page_size=6");
+        const jobs = res.items || [];
         if (jobs.length === 0) {
           grid.innerHTML = `
             <div class="card text-center" style="grid-column: 1 / -1; padding: 36px;">

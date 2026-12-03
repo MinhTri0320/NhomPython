@@ -15,6 +15,7 @@ from config.database import engine
 from config.settings import settings
 from routes import (
     adminR,
+    applicationR,
     candidateR,
     companyR,
     forgotPasswordR,
@@ -54,6 +55,7 @@ app.include_router(adminR.router)
 app.include_router(candidateR.router)
 app.include_router(companyR.router)
 app.include_router(jobR.router)
+app.include_router(applicationR.router)
 
 
 @app.get("/", tags=["Hệ thống"])

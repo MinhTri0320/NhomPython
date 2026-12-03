@@ -1,5 +1,5 @@
 // ==========================================================================
-// RECRUITER DASHBOARD MODULE (Sprint 2: TRIS-43, TRIS-47, TRIS-51, TRIS-55)
+// RECRUITER DASHBOARD MODULE (Sprint 2 & 3: TRIS-43, 47, 51, 55, 91, 95)
 // ==========================================================================
 
 let recruiterJobs = [];
@@ -7,6 +7,9 @@ let recruiterCompany = null;
 let recruiterFilterStatus = "";
 let catalogCategories = [];
 let catalogLocations = [];
+let recruiterAppsCache = [];
+let recruiterAppJobFilter = "";
+let recruiterAppStatusFilter = "";
 
 async function ensureCatalogLoaded() {
   if (catalogCategories.length === 0) {
@@ -60,21 +63,38 @@ async function renderRecruiterViews(tabId, container, title, subtitle, actions) 
 
   if (tabId === "candidate-apps") {
     title.textContent = "Hồ sơ ứng viên ứng tuyển";
-    subtitle.textContent = "Tiếp nhận và xử lý hồ sơ ứng viên nộp vào các tin tuyển dụng (Sprint 3)";
-    container.innerHTML = `
-      <div class="empty-state">
-        <i class="fa-solid fa-users" style="font-size: 2.2rem; color: var(--primary); margin-bottom: 10px;"></i>
-        <h3>Chưa có hồ sơ ứng tuyển</h3>
-        <p style="margin: 8px 0 16px;">Luồng ứng viên nộp hồ sơ và nhà tuyển dụng duyệt CV sẽ được triển khai ở Sprint 3.</p>
-        <button class="btn btn-primary btn-sm" onclick="switchTab('manage-jobs')"><i class="fa-solid fa-list-check"></i> Quản lý tin tuyển dụng</button>
-      </div>
+    subtitle.textContent = "Xem danh sách hồ sơ theo từng tin, mở CV và cập nhật trạng thái xử lý (TRIS-91, TRIS-95)";
+    actions.innerHTML = `
+      <button class="btn btn-secondary btn-sm" onclick="switchTab('candidate-apps')">
+        <i class="fa-solid fa-rotate"></i> Làm mới
+      </button>
     `;
+    container.innerHTML = `<div class="card text-center" style="padding: 36px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách hồ sơ ứng tuyển...</div>`;
+
+    try {
+      const qs = new URLSearchParams();
+      if (recruiterAppJobFilter) qs.set("job_id", recruiterAppJobFilter);
+      if (recruiterAppStatusFilter) qs.set("status", recruiterAppStatusFilter);
+      const qStr = qs.toString() ? "?" + qs.toString() : "";
+
+      const [jobs, apps] = await Promise.all([
+        api("/api/recruiter/jobs"),
+        api("/api/recruiter/applications" + qStr),
+      ]);
+      recruiterJobs = jobs;
+      recruiterAppsCache = apps;
+    } catch (err) {
+      container.innerHTML = `<div class="msg error" style="display:flex;">Không tải được danh sách hồ sơ: ${escapeHtml(err.message)}</div>`;
+      return;
+    }
+
+    renderRecruiterApplicationsTable(container);
     return;
   }
 
   // Overview
   title.textContent = "Tổng quan Nhà tuyển dụng";
-  subtitle.textContent = "Theo dõi các tin tuyển dụng của công ty và trạng thái kiểm duyệt";
+  subtitle.textContent = "Theo dõi các tin tuyển dụng của công ty và hồ sơ ứng viên gửi về";
   actions.innerHTML = `
     <button class="btn btn-primary btn-sm" onclick="openRecruiterJobModal()">
       <i class="fa-solid fa-plus"></i> Đăng tin mới
@@ -84,12 +104,14 @@ async function renderRecruiterViews(tabId, container, title, subtitle, actions) 
   container.innerHTML = `<div class="card text-center" style="padding: 36px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải tổng quan...</div>`;
 
   try {
-    const [jobs, company] = await Promise.all([
+    const [jobs, company, apps] = await Promise.all([
       api("/api/recruiter/jobs"),
       api("/api/company/me"),
+      api("/api/recruiter/applications"),
     ]);
     recruiterJobs = jobs;
     recruiterCompany = company;
+    recruiterAppsCache = apps;
   } catch (err) {
     container.innerHTML = `<div class="msg error" style="display:flex;">Không tải được dữ liệu: ${escapeHtml(err.message)}</div>`;
     return;
@@ -98,7 +120,8 @@ async function renderRecruiterViews(tabId, container, title, subtitle, actions) 
   const total = recruiterJobs.length;
   const approved = recruiterJobs.filter((j) => j.status === "APPROVED").length;
   const pending = recruiterJobs.filter((j) => j.status === "PENDING").length;
-  const rejected = recruiterJobs.filter((j) => j.status === "REJECTED").length;
+  const totalApps = recruiterAppsCache.filter((a) => a.status !== "WITHDRAWN").length;
+  const pendingApps = recruiterAppsCache.filter((a) => ["SUBMITTED", "VIEWED"].includes(a.status)).length;
 
   const today = new Date();
   const nearDeadlineJobs = recruiterJobs.filter((j) => {
@@ -112,29 +135,29 @@ async function renderRecruiterViews(tabId, container, title, subtitle, actions) 
       <div class="stat-card">
         <div class="stat-icon blue"><i class="fa-solid fa-bullhorn"></i></div>
         <div>
-          <div class="stat-val">${total}</div>
-          <div class="stat-lbl">Tổng số tin đã tạo</div>
+          <div class="stat-val">${approved} / ${total}</div>
+          <div class="stat-lbl">Tin đang hiển thị</div>
         </div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="stat-icon green"><i class="fa-solid fa-users"></i></div>
         <div>
-          <div class="stat-val">${approved}</div>
-          <div class="stat-lbl">Đang hiển thị</div>
+          <div class="stat-val">${totalApps}</div>
+          <div class="stat-lbl">Hồ sơ đã nhận</div>
         </div>
       </div>
       <div class="stat-card">
         <div class="stat-icon yellow"><i class="fa-solid fa-hourglass-half"></i></div>
         <div>
-          <div class="stat-val">${pending}</div>
-          <div class="stat-lbl">Chờ Admin duyệt</div>
+          <div class="stat-val">${pendingApps}</div>
+          <div class="stat-lbl">Hồ sơ chờ xử lý</div>
         </div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon red"><i class="fa-solid fa-circle-xmark"></i></div>
+        <div class="stat-icon red"><i class="fa-solid fa-clock"></i></div>
         <div>
-          <div class="stat-val">${rejected}</div>
-          <div class="stat-lbl">Cần chỉnh sửa lại</div>
+          <div class="stat-val">${pending}</div>
+          <div class="stat-lbl">Tin chờ Admin duyệt</div>
         </div>
       </div>
     </div>
@@ -338,6 +361,9 @@ function renderRecruiterJobsTable(container) {
                       <td><span class="badge ${st.badge}">${st.label}</span></td>
                       <td>
                         <div class="d-flex gap-2" style="flex-wrap: wrap;">
+                          <button class="btn btn-primary btn-sm" onclick="openJobApplicationsTab(${j.id})" title="Xem hồ sơ ứng viên nộp vào tin này">
+                            <i class="fa-solid fa-users"></i> Hồ sơ
+                          </button>
                           <button class="btn btn-secondary btn-sm" onclick="openPositionsReqModal(${j.id})" title="Quản lý vị trí & yêu cầu (TRIS-55)">
                             <i class="fa-solid fa-list-ul"></i> Vị trí/YC
                           </button>
@@ -683,4 +709,245 @@ async function deleteJobRequirement(jobId, reqId) {
   } catch (err) {
     alert(err.message);
   }
+}
+
+// ==========================================================================
+// TRIS-91 & TRIS-95: XEM HỒ SƠ THEO TIN, XEM CV & CẬP NHẬT TRẠNG THÁI
+// ==========================================================================
+function openJobApplicationsTab(jobId) {
+  recruiterAppJobFilter = String(jobId);
+  recruiterAppStatusFilter = "";
+  switchTab("candidate-apps");
+}
+
+function renderRecruiterApplicationsTable(container) {
+  const statusOptions = [
+    { val: "", label: "Tất cả trạng thái" },
+    { val: "SUBMITTED", label: "Đã nộp (Chờ xem)" },
+    { val: "VIEWED", label: "Đã xem" },
+    { val: "INTERVIEW", label: "Mời phỏng vấn" },
+    { val: "HIRED", label: "Trúng tuyển" },
+    { val: "REJECTED", label: "Từ chối" },
+    { val: "WITHDRAWN", label: "Ứng viên đã rút" },
+  ];
+
+  container.innerHTML = `
+    <div class="card">
+      <div class="filter-bar">
+        <div class="d-flex align-center gap-3" style="flex-wrap: wrap;">
+          <div class="d-flex align-center gap-2">
+            <label style="font-size: 0.9rem; font-weight: 600;">Tin tuyển dụng:</label>
+            <select class="form-select" style="width: auto; max-width: 280px; padding: 6px 12px;" id="recruiterAppJobSelect">
+              <option value="">Tất cả tin tuyển dụng</option>
+              ${recruiterJobs.map((j) => `<option value="${j.id}" ${String(recruiterAppJobFilter) === String(j.id) ? 'selected' : ''}>${escapeHtml(j.title)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="d-flex align-center gap-2">
+            <label style="font-size: 0.9rem; font-weight: 600;">Trạng thái:</label>
+            <select class="form-select" style="width: auto; padding: 6px 12px;" id="recruiterAppStatusSelect">
+              ${statusOptions.map((o) => `<option value="${o.val}" ${recruiterAppStatusFilter === o.val ? 'selected' : ''}>${o.label}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <div style="font-size: 0.85rem; color: var(--text-muted);">Hiển thị <strong>${recruiterAppsCache.length}</strong> hồ sơ</div>
+      </div>
+
+      ${recruiterAppsCache.length === 0
+        ? `<div class="empty-state">
+            <i class="fa-solid fa-users" style="font-size: 2rem; color: var(--text-light); margin-bottom: 10px;"></i>
+            <p>Chưa có hồ sơ ứng tuyển nào phù hợp với bộ lọc.</p>
+          </div>`
+        : `<div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ứng viên</th>
+                  <th>Vị trí ứng tuyển</th>
+                  <th>Ngày nộp</th>
+                  <th>CV đính kèm</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${recruiterAppsCache.map((a) => {
+                  const st = APP_STATUS_NAMES[a.status] || { label: a.status, badge: "badge-neutral" };
+                  return `
+                    <tr>
+                      <td>
+                        <div><strong>${escapeHtml(a.candidate_name)}</strong></div>
+                        <div style="font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(a.candidate_email)}${a.candidate_phone ? ' &bull; ' + escapeHtml(a.candidate_phone) : ''}</div>
+                        ${a.candidate_headline ? `<div style="font-size: 0.78rem; color: var(--primary);">${escapeHtml(a.candidate_headline)}</div>` : ""}
+                      </td>
+                      <td><strong>${escapeHtml(a.job_title)}</strong></td>
+                      <td style="white-space: nowrap;">${formatDate(a.applied_at)}</td>
+                      <td>
+                        <button class="btn btn-secondary btn-sm" onclick="viewRecruiterApplicationCv(${a.id}, '${escapeHtml(a.cv_name)}')">
+                          <i class="fa-solid fa-file-pdf" style="color:var(--danger)"></i> Xem CV
+                        </button>
+                      </td>
+                      <td>
+                        <span class="badge ${st.badge}">${st.label}</span>
+                        ${a.note ? `<div class="app-note-box">${escapeHtml(a.note)}</div>` : ""}
+                        ${a.status === 'REJECTED' && a.reject_reason ? `<div class="reject-reason">${escapeHtml(a.reject_reason)}</div>` : ""}
+                      </td>
+                      <td>
+                        <button class="btn btn-primary btn-sm" onclick="openReviewApplicationModal(${a.id})">
+                          <i class="fa-solid fa-sliders"></i> Xử lý hồ sơ
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>`
+      }
+    </div>
+  `;
+
+  document.getElementById("recruiterAppJobSelect")?.addEventListener("change", (e) => {
+    recruiterAppJobFilter = e.target.value;
+    switchTab("candidate-apps");
+  });
+  document.getElementById("recruiterAppStatusSelect")?.addEventListener("change", (e) => {
+    recruiterAppStatusFilter = e.target.value;
+    switchTab("candidate-apps");
+  });
+}
+
+async function viewRecruiterApplicationCv(appId, cvName) {
+  try {
+    await apiViewBlob(`/api/recruiter/applications/${appId}/cv`, cvName || "cv.pdf");
+    if (currentTab === "candidate-apps") {
+      // Làm mới nhẹ để cập nhật nếu SUBMITTED vừa chuyển sang VIEWED
+      setTimeout(() => switchTab("candidate-apps"), 500);
+    }
+  } catch (err) {
+    alert("Không thể mở CV: " + err.message);
+  }
+}
+
+async function openReviewApplicationModal(appId) {
+  let app;
+  try {
+    app = await api(`/api/recruiter/applications/${appId}`);
+  } catch (err) {
+    alert(err.message);
+    return;
+  }
+
+  const st = APP_STATUS_NAMES[app.status] || { label: app.status, badge: "badge-neutral" };
+  const isWithdrawn = app.status === "WITHDRAWN";
+  const history = app.history || [];
+
+  openAppModal(
+    `<i class="fa-solid fa-user-check"></i> Xử lý hồ sơ: ${escapeHtml(app.candidate_name)}`,
+    `
+      <div id="appReviewMsg" class="msg"></div>
+
+      <div style="background: var(--secondary-light); padding: 14px; border-radius: var(--radius-sm); margin-bottom: 16px;">
+        <div class="d-flex justify-between align-center" style="margin-bottom: 6px;">
+          <strong>${escapeHtml(app.job_title)}</strong>
+          <span class="badge ${st.badge}">${st.label}</span>
+        </div>
+        <div style="font-size: 0.88rem; color: var(--secondary);">
+          <div><i class="fa-regular fa-envelope"></i> ${escapeHtml(app.candidate_email)} ${app.candidate_phone ? '&bull; <i class="fa-solid fa-phone"></i> ' + escapeHtml(app.candidate_phone) : ''}</div>
+          ${app.candidate_headline ? `<div style="margin-top:4px;"><i class="fa-solid fa-briefcase"></i> ${escapeHtml(app.candidate_headline)}</div>` : ''}
+          <div style="margin-top:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="viewRecruiterApplicationCv(${app.id}, '${escapeHtml(app.cv_name)}')">
+              <i class="fa-solid fa-file-pdf" style="color:var(--danger)"></i> Mở / Tải CV (${escapeHtml(app.cv_name)})
+            </button>
+          </div>
+        </div>
+        ${app.cover_letter ? `
+          <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.88rem;">
+            <strong>Thư giới thiệu:</strong>
+            <div style="white-space: pre-line; margin-top: 4px;">${escapeHtml(app.cover_letter)}</div>
+          </div>
+        ` : ""}
+      </div>
+
+      ${isWithdrawn
+        ? `<div class="msg error" style="display:flex;">Ứng viên đã rút đơn ứng tuyển này, không thể thay đổi trạng thái.</div>`
+        : `<form id="reviewAppForm">
+            <div class="form-group">
+              <label class="form-label">Cập nhật trạng thái xử lý <span style="color:var(--danger)">*</span></label>
+              <select class="form-select" name="status" id="reviewStatusSelect">
+                <option value="VIEWED" ${app.status === 'VIEWED' ? 'selected' : ''}>Đã xem (VIEWED)</option>
+                <option value="INTERVIEW" ${app.status === 'INTERVIEW' ? 'selected' : ''}>Mời phỏng vấn (INTERVIEW)</option>
+                <option value="HIRED" ${app.status === 'HIRED' ? 'selected' : ''}>Trúng tuyển (HIRED)</option>
+                <option value="REJECTED" ${app.status === 'REJECTED' ? 'selected' : ''}>Từ chối (REJECTED)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Ghi chú cho ứng viên / nội bộ</label>
+              <textarea class="form-control" name="note" rows="2" placeholder="VD: Hẹn phỏng vấn lúc 9h sáng thứ Hai qua Google Meet...">${escapeHtml(app.note || '')}</textarea>
+            </div>
+            <div class="form-group" id="rejectReasonBox" style="${app.status === 'REJECTED' ? '' : 'display:none;'}">
+              <label class="form-label">Lý do từ chối <span style="color:var(--danger)">*</span></label>
+              <textarea class="form-control" name="reject_reason" rows="2" placeholder="Nhập lý do từ chối hồ sơ...">${escapeHtml(app.reject_reason || '')}</textarea>
+            </div>
+            <div class="d-flex justify-between mt-3">
+              <button type="button" class="btn btn-secondary" onclick="closeAppModal()">Đóng</button>
+              <button type="submit" class="btn btn-primary" id="saveAppReviewBtn"><i class="fa-solid fa-check"></i> Lưu kết quả xử lý</button>
+            </div>
+          </form>`
+      }
+
+      <hr style="border: none; border-top: 1px solid var(--border); margin: 18px 0;">
+      <h4 style="font-size: 0.95rem; margin-bottom: 8px;">Lịch sử trạng thái (${history.length})</h4>
+      <div class="status-timeline">
+        ${history.map((h) => {
+          const toSt = APP_STATUS_NAMES[h.to_status] || { label: h.to_status, badge: "badge-neutral" };
+          return `
+            <div class="status-step">
+              <div class="status-step-dot"></div>
+              <div class="d-flex justify-between align-center">
+                <span class="badge ${toSt.badge}">${toSt.label}</span>
+                <span style="font-size: 0.78rem; color: var(--text-muted);">${formatDate(h.changed_at)}</span>
+              </div>
+              ${h.note ? `<div style="font-size: 0.84rem; margin-top: 4px; color: var(--secondary);">${escapeHtml(h.note)}</div>` : ""}
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `,
+    "740px"
+  );
+
+  const statusSel = document.getElementById("reviewStatusSelect");
+  const rejectBox = document.getElementById("rejectReasonBox");
+  statusSel?.addEventListener("change", () => {
+    if (rejectBox) rejectBox.style.display = statusSel.value === "REJECTED" ? "block" : "none";
+  });
+
+  document.getElementById("reviewAppForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const msgEl = document.getElementById("appReviewMsg");
+    const btn = document.getElementById("saveAppReviewBtn");
+
+    const status = f.status.value;
+    const note = f.note.value.trim() || null;
+    const reject_reason = f.reject_reason.value.trim() || null;
+
+    if (status === "REJECTED" && !reject_reason) {
+      showMessage(msgEl, "Vui lòng nhập lý do từ chối hồ sơ!", false);
+      return;
+    }
+
+    btn.disabled = true;
+    try {
+      await api(`/api/recruiter/applications/${app.id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, note, reject_reason }),
+      });
+      closeAppModal();
+      switchTab("candidate-apps");
+    } catch (err) {
+      showMessage(msgEl, err.message, false);
+      btn.disabled = false;
+    }
+  });
 }

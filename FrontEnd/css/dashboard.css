@@ -392,6 +392,49 @@
   background: #ffffff;
 }
 
+/* ==========================================================================
+   SPRINT 3: LỊCH SỬ TRẠNG THÁI HỒ SƠ ỨNG TUYỂN (STATUS TIMELINE)
+   ========================================================================== */
+.status-timeline {
+  position: relative;
+  padding-left: 22px;
+  border-left: 2px solid var(--border);
+  margin: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.status-step {
+  position: relative;
+  background: var(--secondary-light);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+}
+
+.status-step-dot {
+  position: absolute;
+  left: -29px;
+  top: 14px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--primary);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 2px var(--primary-border);
+}
+
+.app-note-box {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: var(--primary-light);
+  color: #1e40af;
+  font-size: 0.8rem;
+  border: 1px solid var(--primary-border);
+}
+
 /* Responsive cho Dashboard */
 @media (max-width: 992px) {
   .dashboard-wrapper {

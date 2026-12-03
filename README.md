@@ -29,7 +29,7 @@ FrontEnd/
 |---|---|---|
 | 1 | Khởi tạo, CSDL, CI, đăng ký, xác thực email, đăng nhập, refresh token, đăng xuất, đổi mật khẩu, quên và đặt lại mật khẩu, phân quyền RBAC | Hoàn thành 100% |
 | 2 | Hồ sơ ứng viên, học vấn/kinh nghiệm/kỹ năng, CV (PDF/DOCX), hồ sơ công ty, đăng/sửa/ẩn/đóng/xóa tin, vị trí & yêu cầu, Admin duyệt tin | Hoàn thành 100% |
-| 3 | Tìm kiếm, lọc việc làm, ứng tuyển, theo dõi và xử lý hồ sơ | Sprint tiếp theo (đã có CSDL & UI cơ bản) |
+| 3 | Tìm kiếm, lọc việc làm, phân trang, nộp hồ sơ, theo dõi lịch sử, rút đơn, xem CV & xử lý hồ sơ | Hoàn thành 100% |
 | 4 | Thông báo, cảnh báo, thống kê, quản trị Admin | Sprint tiếp theo (đã có CSDL & UI) |
 | 5 | Kiểm thử, UAT, triển khai | Chưa làm |
 
@@ -94,7 +94,19 @@ Admin mặc định: `admin@example.com` / `Admin@123` (đổi trong `.env` trư
 | POST / PUT / DELETE | `/api/recruiter/jobs/{id}/requirements` | Quản lý yêu cầu công việc (TRIS-55) | Nhà tuyển dụng |
 | GET / POST | `/api/admin/jobs` · `/moderate` | Danh sách & duyệt/từ chối tin tuyển dụng (TRIS-59) | Admin |
 | GET | `/api/catalog/categories` · `/locations` | Danh mục ngành nghề & địa điểm | Công khai |
-| GET | `/api/jobs` · `/api/jobs/{id}` | Xem tin tuyển dụng đã được duyệt (APPROVED) | Công khai |
+| GET | `/api/jobs` · `/api/jobs/{id}` | Xem tin tuyển dụng đã được duyệt (tìm kiếm, lọc, phân trang) | Công khai |
+
+## API Sprint 3
+
+| Method | Đường dẫn | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/api/jobs` | Tìm kiếm từ khóa, lọc ngành/địa điểm/lương/hình thức + phân trang (TRIS-63, 67, 71) | Công khai |
+| GET | `/api/jobs/{id}` | Xem chi tiết tin tuyển dụng & tăng lượt xem (TRIS-75) | Công khai |
+| POST | `/api/candidate/applications` | Nộp hồ sơ ứng tuyển kèm bản sao CV snapshot (TRIS-79) | Ứng viên |
+| GET | `/api/candidate/applications` · `/{id}` · `/by-job/{job_id}` | Theo dõi trạng thái & lịch sử ứng tuyển (TRIS-83) | Ứng viên |
+| POST | `/api/candidate/applications/{id}/withdraw` | Rút đơn ứng tuyển (TRIS-87) | Ứng viên |
+| GET | `/api/recruiter/applications` · `/{id}` · `/{id}/cv` | Danh sách hồ sơ theo từng tin & xem CV ứng viên (TRIS-91) | Nhà tuyển dụng |
+| PATCH | `/api/recruiter/applications/{id}/status` | Cập nhật trạng thái hồ sơ + ghi chú / lý do từ chối (TRIS-95) | Nhà tuyển dụng |
 
 ## Email khi phát triển
 

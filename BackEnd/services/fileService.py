@@ -1,4 +1,5 @@
-"""Quản lý lưu trữ tệp tải lên (CV PDF/DOCX, ảnh đại diện ứng viên, logo công ty)."""
+"""Quản lý lưu trữ tệp tải lên (CV PDF/DOCX, ảnh đại diện ứng viên, logo công ty, bản sao CV)."""
+import shutil
 import uuid
 from pathlib import Path
 
@@ -28,7 +29,7 @@ ALLOWED_IMAGE_MIMES = {"image/png", "image/jpeg", "image/jpg", "image/webp"}
 
 def ensure_upload_dirs() -> None:
     """Đảm bảo thư mục uploads và các thư mục con tồn tại."""
-    for sub in ("cvs", "avatars", "logos"):
+    for sub in ("cvs", "avatars", "logos", "snapshots"):
         (UPLOAD_ROOT / sub).mkdir(parents=True, exist_ok=True)
 
 
@@ -103,6 +104,19 @@ def resolve_upload_path(relative_path: str) -> Path:
     if root not in target.parents and target != root:
         raise AppError(400, "Đường dẫn tệp không hợp lệ")
     return target
+
+
+def copy_cv_snapshot(source_rel_path: str) -> str:
+    """Tạo bản sao CV tại thời điểm ứng tuyển vào thư mục snapshots/."""
+    ensure_upload_dirs()
+    src = resolve_upload_path(source_rel_path)
+    if not src.is_file():
+        raise AppError(404, "Tệp CV gốc không còn tồn tại trên máy chủ")
+    ext = src.suffix.lower() or ".pdf"
+    stored_name = f"{uuid.uuid4().hex}{ext}"
+    dest = UPLOAD_ROOT / "snapshots" / stored_name
+    shutil.copy2(src, dest)
+    return f"snapshots/{stored_name}"
 
 
 def delete_file(relative_path: str | None) -> None:

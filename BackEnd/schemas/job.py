@@ -276,3 +276,11 @@ class JobOut(BaseModel):
             requirements=[JobRequirementOut.model_validate(r) for r in job.requirements],
             moderations=[JobModerationOut.model_validate(m) for m in job.moderations] if include_moderations else [],
         )
+
+
+class PaginatedJobsOut(BaseModel):
+    items: list[JobOut]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int

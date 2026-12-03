@@ -1,5 +1,5 @@
 """API Danh mục, Tin tuyển dụng công khai và Quản lý tin của Nhà tuyển dụng (TRIS-47, 51, 55)."""
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from config.database import get_db
@@ -19,6 +19,7 @@ from schemas.job import (
     JobStatusIn,
     JobUpdateIn,
     LocationOut,
+    PaginatedJobsOut,
 )
 
 router = APIRouter(tags=["Tin tuyển dụng & Danh mục"])
@@ -35,8 +36,8 @@ def get_locations(db: Session = Depends(get_db)):
     return jobC.list_locations(db)
 
 
-# --- Tin tuyển dụng công khai (chỉ APPROVED) ---
-@router.get("/api/jobs", response_model=list[JobOut])
+# --- Tin tuyển dụng công khai (chỉ APPROVED, có tìm kiếm, lọc & phân trang) ---
+@router.get("/api/jobs", response_model=PaginatedJobsOut)
 def list_public_jobs(
     keyword: str | None = None,
     category_id: int | None = None,
@@ -44,9 +45,14 @@ def list_public_jobs(
     job_type: str | None = None,
     salary_min: int | None = None,
     salary_max: int | None = None,
+    sort: str = Query(default="newest"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=6, ge=1, le=50),
     db: Session = Depends(get_db),
 ):
-    return jobC.list_public_jobs(db, keyword, category_id, location_id, job_type, salary_min, salary_max)
+    return jobC.list_public_jobs(
+        db, keyword, category_id, location_id, job_type, salary_min, salary_max, sort, page, page_size
+    )
 
 
 @router.get("/api/jobs/{job_id}", response_model=JobOut)

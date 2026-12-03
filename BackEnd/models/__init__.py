@@ -1,4 +1,5 @@
 """Import hết model để SQLAlchemy biết các bảng và quan hệ giữa chúng."""
+from models.application import Application, ApplicationStatusHistory  # noqa: F401
 from models.candidateProfile import CandidateProfile  # noqa: F401
 from models.candidateResume import CandidateCV, Education, Experience, Skill  # noqa: F401
 from models.catalog import Category, Location  # noqa: F401

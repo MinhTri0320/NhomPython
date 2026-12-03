@@ -1,10 +1,12 @@
 """Nghiệp vụ tin tuyển dụng, vị trí, yêu cầu, kiểm duyệt & danh mục (TRIS-47, 51, 55, 59)."""
 from datetime import date, datetime
+import math
 
-from sqlalchemy import case, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from models.catalog import Category, Location
+from models.company import Company
 from models.job import Job, JobModeration, JobPosition, JobRequirement
 from models.user import User
 from schemas.job import (
@@ -57,26 +59,51 @@ def list_public_jobs(
     job_type: str | None = None,
     salary_min: int | None = None,
     salary_max: int | None = None,
-) -> list[Job]:
-    stmt = (
-        select(Job)
-        .where(Job.status == "APPROVED", Job.deadline >= date.today())
-        .order_by(Job.published_at.desc(), Job.created_at.desc(), Job.id.desc())
-    )
+    sort: str = "newest",
+    page: int = 1,
+    page_size: int = 6,
+) -> tuple[list[Job], int, int]:
+    page = max(1, page)
+    page_size = max(1, min(50, page_size))
+
+    conditions = [Job.status == "APPROVED", Job.deadline >= date.today()]
     if keyword and keyword.strip():
         kw = f"%{keyword.strip()}%"
-        stmt = stmt.where(or_(Job.title.ilike(kw), Job.description.ilike(kw)))
+        conditions.append(
+            or_(Job.title.ilike(kw), Job.description.ilike(kw), Company.name.ilike(kw))
+        )
     if category_id:
-        stmt = stmt.where(Job.category_id == category_id)
+        conditions.append(Job.category_id == category_id)
     if location_id:
-        stmt = stmt.where(Job.location_id == location_id)
+        conditions.append(Job.location_id == location_id)
     if job_type and job_type.strip():
-        stmt = stmt.where(Job.job_type == job_type.strip().upper())
+        conditions.append(Job.job_type == job_type.strip().upper())
     if salary_min is not None:
-        stmt = stmt.where(or_(Job.salary_max.is_(None), Job.salary_max >= salary_min))
+        conditions.append(or_(Job.salary_max.is_(None), Job.salary_max >= salary_min))
     if salary_max is not None:
-        stmt = stmt.where(or_(Job.salary_min.is_(None), Job.salary_min <= salary_max))
-    return list(db.scalars(stmt).all())
+        conditions.append(or_(Job.salary_min.is_(None), Job.salary_min <= salary_max))
+
+    count_stmt = select(func.count(Job.id)).join(Company, Job.company_id == Company.id).where(*conditions)
+    total = db.scalar(count_stmt) or 0
+    total_pages = max(1, math.ceil(total / page_size)) if total > 0 else 1
+
+    if sort == "salary_desc":
+        order_clauses = (func.coalesce(Job.salary_max, Job.salary_min, 0).desc(), Job.id.desc())
+    elif sort == "deadline_asc":
+        order_clauses = (Job.deadline.asc(), Job.id.desc())
+    else:
+        order_clauses = (Job.published_at.desc(), Job.created_at.desc(), Job.id.desc())
+
+    stmt = (
+        select(Job)
+        .join(Company, Job.company_id == Company.id)
+        .where(*conditions)
+        .order_by(*order_clauses)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    items = list(db.scalars(stmt).all())
+    return items, total, total_pages
 
 
 def get_public_job(db: Session, job_id: int) -> Job:

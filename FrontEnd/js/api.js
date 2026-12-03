@@ -11,13 +11,14 @@ const ROLE_NAMES = {
   ADMIN: "Quản trị viên"
 };
 
-// Trạng thái ứng tuyển (Sprint 3)
+// Trạng thái ứng tuyển (Sprint 3: TRIS-83, TRIS-87, TRIS-95)
 const APP_STATUS_NAMES = {
-  PENDING: { label: "Chờ duyệt", badge: "badge-warning" },
-  REVIEWING: { label: "Đang xem xét", badge: "badge-primary" },
-  INTERVIEW: { label: "Phỏng vấn", badge: "badge-primary" },
-  OFFERED: { label: "Trúng tuyển", badge: "badge-success" },
-  REJECTED: { label: "Từ chối", badge: "badge-danger" }
+  SUBMITTED: { label: "Đã nộp", badge: "badge-primary" },
+  VIEWED: { label: "NTD đã xem", badge: "badge-warning" },
+  INTERVIEW: { label: "Mời phỏng vấn", badge: "badge-primary" },
+  HIRED: { label: "Trúng tuyển", badge: "badge-success" },
+  REJECTED: { label: "Từ chối", badge: "badge-danger" },
+  WITHDRAWN: { label: "Đã rút đơn", badge: "badge-neutral" }
 };
 
 // Trạng thái tin tuyển dụng (Sprint 2: TRIS-47, TRIS-51, TRIS-59)
@@ -240,6 +241,47 @@ async function apiDownload(path, filename = "download", canRetry = true) {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+// Xem trực tiếp file (PDF mở tab mới, DOCX tự tải về) có xác thực JWT
+async function apiViewBlob(path, filename = "cv.pdf", canRetry = true) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = "Bearer " + token;
+
+  let res;
+  try {
+    res = await fetch(API_URL + path, { headers });
+  } catch (e) {
+    throw new Error("Không kết nối được BackEnd!");
+  }
+
+  if (res.status === 401 && canRetry && token) {
+    if (await tryRefresh()) {
+      return apiViewBlob(path, filename, false);
+    }
+  }
+
+  if (!res.ok) {
+    let data = null;
+    try { data = await res.json(); } catch {}
+    throw new Error(errorText(data, res.status));
+  }
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  if (blob.type === "application/pdf" || (filename && filename.toLowerCase().endsWith(".pdf"))) {
+    window.open(url, "_blank");
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } else {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 }
 
 // Tiện ích hiển thị thông báo

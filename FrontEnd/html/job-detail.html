@@ -34,7 +34,7 @@
       <a href="index.html">Trang chủ</a> &gt; <a href="jobs.html">Việc làm</a> &gt; <span id="breadTitle">Chi tiết</span>
     </div>
 
-    <div id="jobDetailMsg" class="msg"></div>
+    <div id="jobDetailMsg" class="msg" style="margin-bottom: 18px;"></div>
 
     <div id="jobDetailWrapper">
       <div class="card text-center" style="padding: 40px;">
@@ -43,36 +43,41 @@
     </div>
   </div>
 
-  <!-- MODAL: NỘP HỒ SƠ (Hoàn thiện kết nối Sprint 3, hiển thị CV thật từ Sprint 2) -->
+  <!-- MODAL: NỘP HỒ SƠ ỨNG TUYỂN (TRIS-79) -->
   <div class="modal-overlay" id="applyModal">
     <div class="modal-content">
       <div class="modal-header">
         <h3 class="card-title"><i class="fa-solid fa-paper-plane"></i> Nộp hồ sơ ứng tuyển</h3>
         <button class="modal-close" type="button" onclick="closeApplyModal()">&times;</button>
       </div>
+      <div id="applyModalMsg" class="msg"></div>
       <form id="applyForm">
         <div class="form-group">
           <label class="form-label">Họ và tên của bạn</label>
-          <input type="text" class="form-control" id="applyName" required>
+          <input type="text" class="form-control" id="applyName" disabled>
         </div>
         <div class="form-group">
           <label class="form-label">Địa chỉ Email</label>
-          <input type="email" class="form-control" id="applyEmail" required>
+          <input type="email" class="form-control" id="applyEmail" disabled>
         </div>
         <div class="form-group">
-          <label class="form-label">Chọn hồ sơ CV từ tài khoản của bạn</label>
-          <select class="form-select" id="applyCv">
-            <option value="">-- Chưa có CV hoặc chưa đăng nhập --</option>
+          <label class="form-label">Chọn hồ sơ CV để nộp <span style="color:var(--danger)">*</span></label>
+          <select class="form-select" id="applyCv" required>
+            <option value="">Đang tải danh sách CV...</option>
           </select>
-          <div class="form-hint">Bạn có thể tải lên CV PDF/DOCX trong <a href="dashboard.html#profile">Bảng điều khiển Ứng viên</a>.</div>
+          <div class="form-hint" id="applyCvHint">
+            Chưa có CV? <a href="dashboard.html#profile">Tải lên CV PDF/DOCX trong hồ sơ của bạn</a>.
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label">Lời nhắn gửi đến Nhà tuyển dụng (Cover letter)</label>
-          <textarea class="form-control" rows="3" placeholder="Giới thiệu ngắn gọn lý do bạn phù hợp với vị trí này..."></textarea>
+          <textarea class="form-control" id="applyCoverLetter" rows="4" placeholder="Giới thiệu ngắn gọn kinh nghiệm và lý do bạn phù hợp với vị trí này..."></textarea>
         </div>
         <div class="d-flex justify-between" style="margin-top: 24px;">
           <button type="button" class="btn btn-secondary" onclick="closeApplyModal()">Đóng</button>
-          <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Xác nhận ứng tuyển</button>
+          <button type="submit" id="applySubmitBtn" class="btn btn-primary">
+            <i class="fa-solid fa-check"></i> Xác nhận nộp hồ sơ
+          </button>
         </div>
       </form>
     </div>
@@ -88,8 +93,13 @@
   <script src="../js/navbar.js"></script>
   <script>
     let currentJob = null;
+    let existingApp = null;
 
     document.addEventListener("DOMContentLoaded", async () => {
+      await loadJobDetail();
+    });
+
+    async function loadJobDetail() {
       const id = getQueryParam("id");
       const wrapper = document.getElementById("jobDetailWrapper");
       const bread = document.getElementById("breadTitle");
@@ -112,6 +122,15 @@
         return;
       }
 
+      const user = getUser();
+      if (user && getToken() && user.role === "CANDIDATE") {
+        try {
+          existingApp = await api(`/api/candidate/applications/by-job/${currentJob.id}`);
+        } catch (e) {
+          existingApp = null;
+        }
+      }
+
       bread.textContent = currentJob.title;
       document.title = currentJob.title + " - Tuyển dụng";
 
@@ -121,6 +140,20 @@
 
       const positions = currentJob.positions || [];
       const requirements = currentJob.requirements || [];
+
+      const alreadyApplied = existingApp && existingApp.status !== "WITHDRAWN";
+      const appSt = existingApp ? (APP_STATUS_NAMES[existingApp.status] || { label: existingApp.status, badge: "badge-neutral" }) : null;
+
+      const applyActionHtml = alreadyApplied
+        ? `<div class="d-flex align-center gap-2">
+             <span class="badge ${appSt.badge}" style="font-size: 0.9rem; padding: 8px 14px;">
+               <i class="fa-solid fa-circle-check"></i> Đã ứng tuyển (${appSt.label})
+             </span>
+             <a href="dashboard.html#applications" class="btn btn-secondary btn-sm">Theo dõi đơn</a>
+           </div>`
+        : `<button class="btn btn-primary btn-lg" onclick="openApplyModal()">
+             <i class="fa-solid fa-paper-plane"></i> ${existingApp && existingApp.status === 'WITHDRAWN' ? 'Nộp lại hồ sơ' : 'Ứng tuyển ngay'}
+           </button>`;
 
       wrapper.innerHTML = `
         <div class="card" style="padding: 30px; margin-bottom: 24px;">
@@ -132,11 +165,7 @@
                 <div style="font-size: 1.05rem; color: var(--text-muted); font-weight: 500;">${escapeHtml(currentJob.company_name)}</div>
               </div>
             </div>
-            <div class="d-flex gap-2">
-              <button class="btn btn-primary btn-lg" onclick="openApplyModal()">
-                <i class="fa-solid fa-paper-plane"></i> Ứng tuyển ngay
-              </button>
-            </div>
+            <div>${applyActionHtml}</div>
           </div>
 
           <div class="job-details" style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 0.95rem;">
@@ -148,6 +177,7 @@
             <span class="job-detail-item"><i class="fa-solid fa-briefcase"></i> ${JOB_TYPE_NAMES[currentJob.job_type] || currentJob.job_type}</span>
             <span class="job-detail-item"><i class="fa-solid fa-users"></i> Số lượng: ${currentJob.quantity}</span>
             <span class="job-detail-item"><i class="fa-regular fa-clock"></i> Hạn nộp: ${formatDate(currentJob.deadline)}</span>
+            <span class="job-detail-item"><i class="fa-regular fa-eye"></i> ${currentJob.view_count || 0} lượt xem</span>
           </div>
         </div>
 
@@ -181,11 +211,13 @@
                 <div style="line-height: 1.7; font-size: 0.95rem; color: var(--secondary); white-space: pre-line;">${escapeHtml(currentJob.benefits)}</div>
               ` : ""}
 
-              <div style="margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--border);">
-                <button class="btn btn-primary btn-block btn-lg" onclick="openApplyModal()">
-                  <i class="fa-solid fa-paper-plane"></i> Nộp hồ sơ ứng tuyển vị trí này
-                </button>
-              </div>
+              ${!alreadyApplied ? `
+                <div style="margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--border);">
+                  <button class="btn btn-primary btn-block btn-lg" onclick="openApplyModal()">
+                    <i class="fa-solid fa-paper-plane"></i> Nộp hồ sơ ứng tuyển vị trí này
+                  </button>
+                </div>
+              ` : ""}
             </div>
           </div>
 
@@ -209,7 +241,7 @@
           </div>
         </div>
       `;
-    });
+    }
 
     async function openApplyModal() {
       const user = getUser();
@@ -219,19 +251,29 @@
         }
         return;
       }
+      if (user.role !== "CANDIDATE") {
+        alert("Chỉ tài khoản Ứng viên mới có thể nộp hồ sơ ứng tuyển!");
+        return;
+      }
+
       document.getElementById("applyName").value = user.full_name || "";
       document.getElementById("applyEmail").value = user.email || "";
+      document.getElementById("applyModalMsg").style.display = "none";
 
       const cvSel = document.getElementById("applyCv");
-      if (user.role === "CANDIDATE") {
-        try {
-          const cvs = await api("/api/candidate/cvs");
-          if (cvs.length > 0) {
-            cvSel.innerHTML = cvs.map((c) => `<option value="${c.id}" ${c.is_default ? 'selected' : ''}>${escapeHtml(c.name)} ${c.is_default ? '(Mặc định)' : ''}</option>`).join("");
-          } else {
-            cvSel.innerHTML = `<option value="">-- Bạn chưa tải lên CV nào --</option>`;
-          }
-        } catch (e) {}
+      const submitBtn = document.getElementById("applySubmitBtn");
+      try {
+        const cvs = await api("/api/candidate/cvs");
+        if (cvs.length > 0) {
+          cvSel.innerHTML = cvs.map((c) => `<option value="${c.id}" ${c.is_default ? 'selected' : ''}>${escapeHtml(c.name)} ${c.is_default ? '(Mặc định)' : ''}</option>`).join("");
+          submitBtn.disabled = false;
+        } else {
+          cvSel.innerHTML = `<option value="">-- Bạn chưa tải lên CV nào --</option>`;
+          submitBtn.disabled = true;
+          showMessage(document.getElementById("applyModalMsg"), "Bạn chưa có CV nào trong hệ thống. Vui lòng vào Hồ sơ để tải lên CV PDF/DOCX trước!", false);
+        }
+      } catch (err) {
+        showMessage(document.getElementById("applyModalMsg"), err.message, false);
       }
       document.getElementById("applyModal").classList.add("show");
     }
@@ -240,10 +282,41 @@
       document.getElementById("applyModal").classList.remove("show");
     }
 
-    document.getElementById("applyForm").addEventListener("submit", (e) => {
+    document.getElementById("applyForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      closeApplyModal();
-      alert("API Nộp hồ sơ ứng tuyển (POST /api/applications) sẽ được kết nối trong Sprint 3!");
+      if (!currentJob) return;
+      const cvId = Number(document.getElementById("applyCv").value);
+      const coverLetter = document.getElementById("applyCoverLetter").value.trim() || null;
+      const msgEl = document.getElementById("applyModalMsg");
+      const btn = document.getElementById("applySubmitBtn");
+
+      if (!cvId) {
+        showMessage(msgEl, "Vui lòng chọn CV để nộp!", false);
+        return;
+      }
+
+      btn.disabled = true;
+      const orig = btn.innerHTML;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang gửi hồ sơ...';
+
+      try {
+        await api("/api/candidate/applications", {
+          method: "POST",
+          body: JSON.stringify({
+            job_id: currentJob.id,
+            cv_id: cvId,
+            cover_letter: coverLetter,
+          }),
+        });
+        closeApplyModal();
+        showMessage(document.getElementById("jobDetailMsg"), "Nộp hồ sơ ứng tuyển thành công! Bạn có thể theo dõi trạng thái trong Bảng điều khiển.", true);
+        await loadJobDetail();
+      } catch (err) {
+        showMessage(msgEl, err.message, false);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
     });
   </script>
 </body>

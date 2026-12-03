@@ -14,6 +14,7 @@ from schemas.job import (
     JobStatusIn,
     JobUpdateIn,
     LocationOut,
+    PaginatedJobsOut,
 )
 from services import jobService
 
@@ -34,9 +35,20 @@ def list_public_jobs(
     job_type: str | None = None,
     salary_min: int | None = None,
     salary_max: int | None = None,
-) -> list[JobOut]:
-    jobs = jobService.list_public_jobs(db, keyword, category_id, location_id, job_type, salary_min, salary_max)
-    return [JobOut.from_job(j) for j in jobs]
+    sort: str = "newest",
+    page: int = 1,
+    page_size: int = 6,
+) -> PaginatedJobsOut:
+    jobs, total, total_pages = jobService.list_public_jobs(
+        db, keyword, category_id, location_id, job_type, salary_min, salary_max, sort, page, page_size
+    )
+    return PaginatedJobsOut(
+        items=[JobOut.from_job(j) for j in jobs],
+        total=total,
+        page=max(1, page),
+        page_size=max(1, min(50, page_size)),
+        total_pages=total_pages,
+    )
 
 
 def get_public_job(db: Session, job_id: int) -> JobOut:

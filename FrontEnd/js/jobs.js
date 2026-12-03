@@ -1,6 +1,9 @@
 // ==========================================================================
-// JOBS SEARCH & LISTING LOGIC (Kết nối API /api/jobs & /api/catalog/*)
+// JOBS SEARCH, FILTER & PAGINATION LOGIC (TRIS-63, TRIS-67, TRIS-71)
 // ==========================================================================
+
+let currentJobsPage = 1;
+const JOBS_PAGE_SIZE = 6;
 
 document.addEventListener("DOMContentLoaded", async () => {
   const form = document.getElementById("searchJobsForm");
@@ -9,10 +12,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   const locationSelect = document.getElementById("location");
   const sortSelect = document.getElementById("sortSelect");
   const container = document.getElementById("jobsContainer");
+  const paginationEl = document.getElementById("jobsPagination");
   const countText = document.getElementById("jobCountText");
 
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get("keyword")) keywordInput.value = urlParams.get("keyword");
+  if (urlParams.get("page")) currentJobsPage = Math.max(1, Number(urlParams.get("page")) || 1);
 
   // Nạp danh mục ngành nghề & địa điểm từ CSDL
   try {
@@ -39,10 +44,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (urlParams.get("category_id")) categorySelect.value = urlParams.get("category_id");
   if (urlParams.get("location_id")) locationSelect.value = urlParams.get("location_id");
 
-  async function loadAndRenderJobs() {
+  async function loadAndRenderJobs(page = 1) {
+    currentJobsPage = page;
     container.innerHTML = `<div class="card text-center" style="padding: 36px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách việc làm...</div>`;
+    if (paginationEl) paginationEl.innerHTML = "";
 
     const params = new URLSearchParams();
+    params.set("page", String(currentJobsPage));
+    params.set("page_size", String(JOBS_PAGE_SIZE));
+    if (sortSelect?.value) params.set("sort", sortSelect.value);
+
     const kw = (keywordInput.value || "").trim();
     if (kw) params.set("keyword", kw);
     if (categorySelect.value) params.set("category_id", categorySelect.value);
@@ -65,20 +76,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     try {
-      let jobs = await api("/api/jobs" + (params.toString() ? "?" + params.toString() : ""));
+      const res = await api("/api/jobs?" + params.toString());
+      const jobs = res.items || [];
+      const total = res.total || 0;
+      const totalPages = res.total_pages || 1;
 
-      if (sortSelect?.value === "salaryDesc") {
-        jobs = [...jobs].sort((a, b) => (b.salary_max || b.salary_min || 0) - (a.salary_max || a.salary_min || 0));
-      }
-
-      countText.textContent = `Tìm thấy ${jobs.length} việc làm phù hợp`;
+      countText.textContent = `Tìm thấy ${total} việc làm phù hợp (Trang ${res.page}/${totalPages})`;
 
       if (jobs.length === 0) {
         container.innerHTML = `
           <div class="card text-center" style="padding: 40px;">
             <i class="fa-solid fa-magnifying-glass" style="font-size: 2.5rem; color: var(--text-light); margin-bottom: 12px;"></i>
             <h3>Không tìm thấy việc làm phù hợp</h3>
-            <p style="color: var(--text-muted); font-size: 0.9rem;">Hãy thử từ khóa khác hoặc chờ Admin phê duyệt các tin tuyển dụng mới.</p>
+            <p style="color: var(--text-muted); font-size: 0.9rem;">Hãy thử từ khóa khác hoặc bỏ bớt bộ lọc để xem thêm kết quả.</p>
           </div>
         `;
         return;
@@ -100,7 +110,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <div class="job-company">${escapeHtml(job.company_name)}</div>
               </div>
               <div>
-                <a href="job-detail.html?id=${job.id}" class="btn btn-primary btn-sm">Xem chi tiết</a>
+                <a href="job-detail.html?id=${job.id}" class="btn btn-primary btn-sm">Xem & Ứng tuyển</a>
               </div>
             </div>
             <p style="font-size: 0.88rem; color: var(--secondary); margin-bottom: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
@@ -119,29 +129,51 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
         `;
       }).join("");
+
+      renderPagination(res.page, totalPages);
     } catch (err) {
       countText.textContent = "Không thể tải danh sách";
       container.innerHTML = `<div class="msg error" style="display:flex;">${escapeHtml(err.message)}</div>`;
     }
   }
 
+  function renderPagination(page, totalPages) {
+    if (!paginationEl || totalPages <= 1) return;
+    let html = `<button class="page-btn" ${page <= 1 ? "disabled" : ""} data-page="${page - 1}">&laquo; Trước</button>`;
+    for (let i = 1; i <= totalPages; i++) {
+      html += `<button class="page-btn ${i === page ? "active" : ""}" data-page="${i}">${i}</button>`;
+    }
+    html += `<button class="page-btn" ${page >= totalPages ? "disabled" : ""} data-page="${page + 1}">Sau &raquo;</button>`;
+    paginationEl.innerHTML = html;
+
+    paginationEl.querySelectorAll(".page-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetPage = Number(btn.getAttribute("data-page"));
+        if (targetPage && targetPage !== page) {
+          loadAndRenderJobs(targetPage);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+    });
+  }
+
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    loadAndRenderJobs();
+    loadAndRenderJobs(1);
   });
 
   document.querySelectorAll('input[name="salaryRange"], input[name="jobTypeFilter"]').forEach((el) => {
-    el.addEventListener("change", loadAndRenderJobs);
+    el.addEventListener("change", () => loadAndRenderJobs(1));
   });
 
-  sortSelect?.addEventListener("change", loadAndRenderJobs);
+  sortSelect?.addEventListener("change", () => loadAndRenderJobs(1));
 
   document.getElementById("resetFilterBtn")?.addEventListener("click", () => {
     form.reset();
     document.querySelector('input[name="salaryRange"][value=""]').checked = true;
     document.querySelector('input[name="jobTypeFilter"][value=""]').checked = true;
-    loadAndRenderJobs();
+    loadAndRenderJobs(1);
   });
 
-  loadAndRenderJobs();
+  loadAndRenderJobs(currentJobsPage);
 });
