@@ -7,15 +7,28 @@ Tài liệu API tự sinh: http://127.0.0.1:8000/docs
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 import models  # noqa: F401  (đăng ký toàn bộ model)
 from config.database import engine
 from config.settings import settings
-from routes import adminR, forgotPasswordR, loginR, registerR, verifyEmailR
+from routes import (
+    adminR,
+    candidateR,
+    companyR,
+    forgotPasswordR,
+    jobR,
+    loginR,
+    registerR,
+    verifyEmailR,
+)
 from services.errors import AppError
+from services.fileService import UPLOAD_ROOT, ensure_upload_dirs
 
-app = FastAPI(title="Hệ thống quản lý tuyển dụng", version="0.2.0")
+ensure_upload_dirs()
+
+app = FastAPI(title="Hệ thống quản lý tuyển dụng", version="0.3.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -30,11 +43,17 @@ async def app_error_handler(request: Request, exc: AppError):
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
 
+app.mount("/uploads/avatars", StaticFiles(directory=str(UPLOAD_ROOT / "avatars"), html=False), name="avatars")
+app.mount("/uploads/logos", StaticFiles(directory=str(UPLOAD_ROOT / "logos"), html=False), name="logos")
+
 app.include_router(registerR.router)
 app.include_router(loginR.router)
 app.include_router(verifyEmailR.router)
 app.include_router(forgotPasswordR.router)
 app.include_router(adminR.router)
+app.include_router(candidateR.router)
+app.include_router(companyR.router)
+app.include_router(jobR.router)
 
 
 @app.get("/", tags=["Hệ thống"])

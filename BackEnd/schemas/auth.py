@@ -137,3 +137,6 @@ class AdminStatsOut(BaseModel):
     total_admins: int
     verified_users: int
     active_users: int
+    total_jobs: int = 0
+    jobs_pending: int = 0
+    jobs_approved: int = 0

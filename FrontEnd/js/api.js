@@ -1,5 +1,5 @@
 // ==========================================================================
-// API CLIENT & AUTHENTICATION MANAGER (Sprint 1 - FrontEnd)
+// API CLIENT & AUTHENTICATION MANAGER (Sprint 1 & 2 - FrontEnd)
 // ==========================================================================
 
 const API_URL = "http://127.0.0.1:8000";
@@ -11,13 +11,56 @@ const ROLE_NAMES = {
   ADMIN: "Quản trị viên"
 };
 
-// Trạng thái ứng tuyển
+// Trạng thái ứng tuyển (Sprint 3)
 const APP_STATUS_NAMES = {
   PENDING: { label: "Chờ duyệt", badge: "badge-warning" },
   REVIEWING: { label: "Đang xem xét", badge: "badge-primary" },
   INTERVIEW: { label: "Phỏng vấn", badge: "badge-primary" },
   OFFERED: { label: "Trúng tuyển", badge: "badge-success" },
   REJECTED: { label: "Từ chối", badge: "badge-danger" }
+};
+
+// Trạng thái tin tuyển dụng (Sprint 2: TRIS-47, TRIS-51, TRIS-59)
+const JOB_STATUS_NAMES = {
+  DRAFT: { label: "Bản nháp", badge: "badge-neutral" },
+  PENDING: { label: "Chờ duyệt", badge: "badge-warning" },
+  APPROVED: { label: "Đang hiển thị", badge: "badge-success" },
+  REJECTED: { label: "Bị từ chối", badge: "badge-danger" },
+  HIDDEN: { label: "Đang ẩn", badge: "badge-neutral" },
+  CLOSED: { label: "Đã đóng", badge: "badge-danger" }
+};
+
+// Hình thức làm việc
+const JOB_TYPE_NAMES = {
+  FULL_TIME: "Toàn thời gian",
+  PART_TIME: "Bán thời gian",
+  INTERN: "Thực tập",
+  CONTRACT: "Hợp đồng",
+  FREELANCE: "Tự do (Freelance)"
+};
+
+// Mức độ kỹ năng (TRIS-35)
+const SKILL_LEVEL_NAMES = {
+  BEGINNER: { label: "Cơ bản", badge: "badge-neutral" },
+  INTERMEDIATE: { label: "Trung bình", badge: "badge-primary" },
+  ADVANCED: { label: "Thành thạo", badge: "badge-success" },
+  EXPERT: { label: "Chuyên gia", badge: "badge-warning" }
+};
+
+// Loại yêu cầu công việc (TRIS-55)
+const REQ_TYPE_NAMES = {
+  SKILL: "Kỹ năng",
+  EXPERIENCE: "Kinh nghiệm",
+  DEGREE: "Bằng cấp",
+  LANGUAGE: "Ngoại ngữ",
+  OTHER: "Khác"
+};
+
+// Giới tính
+const GENDER_NAMES = {
+  MALE: "Nam",
+  FEMALE: "Nữ",
+  OTHER: "Khác"
 };
 
 // Quản lý phiên làm việc trong LocalStorage
@@ -126,9 +169,13 @@ function tryRefresh() {
 
 const NO_REFRESH_PATHS = ["/api/auth/login", "/api/auth/refresh"];
 
-// Hàm gọi API trung tâm
+// Hàm gọi API trung tâm (hỗ trợ cả JSON và FormData upload file)
 async function api(path, options = {}, canRetry = true) {
-  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  const isFormData = options.body instanceof FormData;
+  const headers = { ...(options.headers || {}) };
+  if (!isFormData && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
   const token = getToken();
   if (token) headers.Authorization = "Bearer " + token;
 
@@ -159,6 +206,42 @@ async function api(path, options = {}, canRetry = true) {
   return data;
 }
 
+// Tải xuống file có xác thực (dùng cho CV PDF/DOCX)
+async function apiDownload(path, filename = "download", canRetry = true) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = "Bearer " + token;
+
+  let res;
+  try {
+    res = await fetch(API_URL + path, { headers });
+  } catch (e) {
+    throw new Error("Không kết nối được BackEnd!");
+  }
+
+  if (res.status === 401 && canRetry && token) {
+    if (await tryRefresh()) {
+      return apiDownload(path, filename, false);
+    }
+  }
+
+  if (!res.ok) {
+    let data = null;
+    try { data = await res.json(); } catch {}
+    throw new Error(errorText(data, res.status));
+  }
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 // Tiện ích hiển thị thông báo
 function showMessage(el, text, ok = true) {
   if (!el) return;
@@ -171,10 +254,25 @@ function getQueryParam(name) {
   return new URLSearchParams(window.location.search).get(name);
 }
 
+function escapeHtml(text) {
+  if (text === null || text === undefined) return "";
+  const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" };
+  return text.toString().replace(/[&<>"']/g, (m) => map[m]);
+}
+
 // Định dạng tiền tệ VND (ví dụ: 15,000,000 VNĐ)
 function formatCurrency(num) {
   if (!num) return "Thỏa thuận";
   return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(num);
+}
+
+// Định dạng khoảng lương (triệu VNĐ)
+function formatSalaryRange(minVal, maxVal) {
+  if (!minVal && !maxVal) return "Thỏa thuận";
+  const fmt = (v) => v >= 1000000 ? (v / 1000000).toFixed(v % 1000000 === 0 ? 0 : 1) + " triệu" : formatCurrency(v);
+  if (minVal && maxVal) return fmt(minVal) + " - " + fmt(maxVal);
+  if (minVal) return "Từ " + fmt(minVal);
+  return "Đến " + fmt(maxVal);
 }
 
 // Định dạng ngày hiển thị (DD/MM/YYYY)
@@ -182,8 +280,24 @@ function formatDate(dateStr) {
   if (!dateStr) return "";
   try {
     const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
     return d.toLocaleDateString("vi-VN");
   } catch {
     return dateStr;
   }
+}
+
+// Định dạng dung lượng file
+function formatFileSize(bytes) {
+  if (!bytes) return "0 B";
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+}
+
+// Trả về URL đầy đủ cho ảnh tĩnh upload ở BackEnd
+function resolveMediaUrl(url) {
+  if (!url) return "";
+  if (url.startsWith("http://") || url.startsWith("https://")) return url;
+  return API_URL + url;
 }

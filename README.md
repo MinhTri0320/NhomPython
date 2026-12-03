@@ -28,8 +28,8 @@ FrontEnd/
 | Sprint | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Khởi tạo, CSDL, CI, đăng ký, xác thực email, đăng nhập, refresh token, đăng xuất, đổi mật khẩu, quên và đặt lại mật khẩu, phân quyền RBAC | Hoàn thành 100% |
-| 2 | Hồ sơ ứng viên, CV, hồ sơ công ty, đăng và duyệt tin tuyển dụng | Sprint tiếp theo (đã có CSDL & UI) |
-| 3 | Tìm kiếm, lọc việc làm, ứng tuyển, theo dõi và xử lý hồ sơ | Sprint tiếp theo (đã có CSDL & UI) |
+| 2 | Hồ sơ ứng viên, học vấn/kinh nghiệm/kỹ năng, CV (PDF/DOCX), hồ sơ công ty, đăng/sửa/ẩn/đóng/xóa tin, vị trí & yêu cầu, Admin duyệt tin | Hoàn thành 100% |
+| 3 | Tìm kiếm, lọc việc làm, ứng tuyển, theo dõi và xử lý hồ sơ | Sprint tiếp theo (đã có CSDL & UI cơ bản) |
 | 4 | Thông báo, cảnh báo, thống kê, quản trị Admin | Sprint tiếp theo (đã có CSDL & UI) |
 | 5 | Kiểm thử, UAT, triển khai | Chưa làm |
 
@@ -73,7 +73,28 @@ Admin mặc định: `admin@example.com` / `Admin@123` (đổi trong `.env` trư
 | POST | `/api/auth/reset-password` | Đặt mật khẩu mới bằng token | Công khai |
 | GET | `/api/admin/users` | Danh sách người dùng hệ thống | Admin |
 | PATCH | `/api/admin/users/{id}/status` | Khóa hoặc mở khóa tài khoản người dùng | Admin |
-| GET | `/api/admin/stats` | Thống kê số lượng người dùng theo vai trò | Admin |
+| GET | `/api/admin/stats` | Thống kê số lượng người dùng & tin tuyển dụng | Admin |
+
+## API Sprint 2
+
+| Method | Đường dẫn | Mô tả | Quyền |
+|---|---|---|---|
+| GET / PUT | `/api/candidate/profile` | Xem & cập nhật thông tin cá nhân ứng viên (TRIS-31) | Ứng viên |
+| POST | `/api/candidate/profile/avatar` | Tải lên ảnh đại diện ứng viên (TRIS-31) | Ứng viên |
+| POST / PUT / DELETE | `/api/candidate/educations` | Quản lý học vấn (TRIS-35) | Ứng viên |
+| POST / PUT / DELETE | `/api/candidate/experiences` | Quản lý kinh nghiệm làm việc (TRIS-35) | Ứng viên |
+| POST / PUT / DELETE | `/api/candidate/skills` | Quản lý kỹ năng (TRIS-35) | Ứng viên |
+| GET / POST / DELETE | `/api/candidate/cvs` | Quản lý & tải lên CV PDF/DOCX (TRIS-39) | Ứng viên |
+| PATCH / GET | `/api/candidate/cvs/{id}/default` · `/download` | Đặt CV mặc định / Tải xuống CV (TRIS-39) | Ứng viên |
+| GET / PUT | `/api/company/me` | Xem & cập nhật hồ sơ công ty (TRIS-43) | Nhà tuyển dụng |
+| POST | `/api/company/me/logo` | Tải lên logo công ty (TRIS-43) | Nhà tuyển dụng |
+| GET / POST / PUT / DELETE | `/api/recruiter/jobs` | Đăng, sửa, xóa tin tuyển dụng (TRIS-47, TRIS-51) | Nhà tuyển dụng |
+| PATCH | `/api/recruiter/jobs/{id}/status` | Gửi duyệt, ẩn, hiện lại, đóng tin (TRIS-51) | Nhà tuyển dụng |
+| POST / PUT / DELETE | `/api/recruiter/jobs/{id}/positions` | Quản lý vị trí tuyển dụng (TRIS-55) | Nhà tuyển dụng |
+| POST / PUT / DELETE | `/api/recruiter/jobs/{id}/requirements` | Quản lý yêu cầu công việc (TRIS-55) | Nhà tuyển dụng |
+| GET / POST | `/api/admin/jobs` · `/moderate` | Danh sách & duyệt/từ chối tin tuyển dụng (TRIS-59) | Admin |
+| GET | `/api/catalog/categories` · `/locations` | Danh mục ngành nghề & địa điểm | Công khai |
+| GET | `/api/jobs` · `/api/jobs/{id}` | Xem tin tuyển dụng đã được duyệt (APPROVED) | Công khai |
 
 ## Email khi phát triển
 

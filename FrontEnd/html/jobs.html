@@ -39,18 +39,9 @@
         </div>
         <select id="category" class="form-select">
           <option value="">Tất cả ngành nghề</option>
-          <option value="IT">Công nghệ thông tin</option>
-          <option value="SALES">Kinh doanh / Bán hàng</option>
-          <option value="MARKETING">Marketing / PR</option>
-          <option value="FINANCE">Tài chính / Kế toán</option>
-          <option value="HR">Nhân sự / Hành chính</option>
         </select>
         <select id="location" class="form-select">
           <option value="">Tất cả địa điểm</option>
-          <option value="Hà Nội">Hà Nội</option>
-          <option value="TP. Hồ Chí Minh">TP. Hồ Chí Minh</option>
-          <option value="Đà Nẵng">Đà Nẵng</option>
-          <option value="Remote">Từ xa (Remote)</option>
         </select>
         <button type="submit" class="btn btn-primary">
           <i class="fa-solid fa-filter"></i> Lọc việc làm
@@ -84,9 +75,12 @@
           <div class="form-group" style="margin-top: 18px;">
             <label class="form-label" style="font-size: 0.85rem;">Hình thức làm việc</label>
             <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem;">
-              <label><input type="checkbox" checked> Toàn thời gian (Full-time)</label>
-              <label><input type="checkbox" checked> Bán thời gian (Part-time)</label>
-              <label><input type="checkbox" checked> Thực tập (Internship)</label>
+              <label><input type="radio" name="jobTypeFilter" value="" checked> Tất cả</label>
+              <label><input type="radio" name="jobTypeFilter" value="FULL_TIME"> Toàn thời gian (Full-time)</label>
+              <label><input type="radio" name="jobTypeFilter" value="PART_TIME"> Bán thời gian (Part-time)</label>
+              <label><input type="radio" name="jobTypeFilter" value="INTERN"> Thực tập (Internship)</label>
+              <label><input type="radio" name="jobTypeFilter" value="CONTRACT"> Hợp đồng</label>
+              <label><input type="radio" name="jobTypeFilter" value="FREELANCE"> Tự do (Freelance)</label>
             </div>
           </div>
 

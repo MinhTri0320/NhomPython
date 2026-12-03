@@ -46,24 +46,14 @@
           </div>
           <div class="search-field">
             <i class="fa-solid fa-layer-group"></i>
-            <select name="category">
+            <select name="category_id" id="homeCategorySelect">
               <option value="">Tất cả ngành nghề</option>
-              <option value="IT">Công nghệ thông tin</option>
-              <option value="SALES">Kinh doanh / Bán hàng</option>
-              <option value="MARKETING">Marketing / PR</option>
-              <option value="FINANCE">Tài chính / Kế toán</option>
-              <option value="HR">Nhân sự / Hành chính</option>
             </select>
           </div>
           <div class="search-field">
             <i class="fa-solid fa-location-dot"></i>
-            <select name="location">
+            <select name="location_id" id="homeLocationSelect">
               <option value="">Tất cả địa điểm</option>
-              <option value="Hà Nội">Hà Nội</option>
-              <option value="TP. Hồ Chí Minh">TP. Hồ Chí Minh</option>
-              <option value="Đà Nẵng">Đà Nẵng</option>
-              <option value="Cần Thơ">Cần Thơ</option>
-              <option value="Remote">Từ xa (Remote)</option>
             </select>
           </div>
           <button type="submit" class="btn btn-primary btn-lg">
@@ -106,47 +96,47 @@
         <a href="jobs.html" class="btn btn-outline btn-sm">Xem tất cả ngành nghề &rarr;</a>
       </div>
 
-      <div class="category-grid">
-        <a href="jobs.html?category=IT" class="category-card">
+      <div class="category-grid" id="homeCategoryGrid">
+        <a href="jobs.html?category_id=1" class="category-card">
           <div class="category-icon"><i class="fa-solid fa-code"></i></div>
           <div>
             <div class="category-name">Công nghệ thông tin</div>
-            <div class="category-count">380+ việc làm mở</div>
+            <div class="category-count">Khám phá việc làm mở</div>
           </div>
         </a>
-        <a href="jobs.html?category=SALES" class="category-card">
+        <a href="jobs.html?category_id=2" class="category-card">
           <div class="category-icon"><i class="fa-solid fa-chart-line"></i></div>
           <div>
-            <div class="category-name">Kinh doanh & Bán hàng</div>
-            <div class="category-count">245+ việc làm mở</div>
+            <div class="category-name">Kinh doanh / Bán hàng</div>
+            <div class="category-count">Khám phá việc làm mở</div>
           </div>
         </a>
-        <a href="jobs.html?category=MARKETING" class="category-card">
+        <a href="jobs.html?category_id=3" class="category-card">
           <div class="category-icon"><i class="fa-solid fa-bullhorn"></i></div>
           <div>
-            <div class="category-name">Marketing & Truyền thông</div>
-            <div class="category-count">190+ việc làm mở</div>
+            <div class="category-name">Marketing / Truyền thông</div>
+            <div class="category-count">Khám phá việc làm mở</div>
           </div>
         </a>
-        <a href="jobs.html?category=FINANCE" class="category-card">
+        <a href="jobs.html?category_id=4" class="category-card">
           <div class="category-icon"><i class="fa-solid fa-file-invoice-dollar"></i></div>
           <div>
-            <div class="category-name">Tài chính & Kế toán</div>
-            <div class="category-count">150+ việc làm mở</div>
+            <div class="category-name">Kế toán / Kiểm toán</div>
+            <div class="category-count">Khám phá việc làm mở</div>
           </div>
         </a>
-        <a href="jobs.html?category=HR" class="category-card">
+        <a href="jobs.html?category_id=5" class="category-card">
           <div class="category-icon"><i class="fa-solid fa-users"></i></div>
           <div>
-            <div class="category-name">Nhân sự & Hành chính</div>
-            <div class="category-count">115+ việc làm mở</div>
+            <div class="category-name">Nhân sự / Hành chính</div>
+            <div class="category-count">Khám phá việc làm mở</div>
           </div>
         </a>
-        <a href="jobs.html?category=DESIGN" class="category-card">
+        <a href="jobs.html?category_id=6" class="category-card">
           <div class="category-icon"><i class="fa-solid fa-pen-nib"></i></div>
           <div>
-            <div class="category-name">Thiết kế & Sáng tạo</div>
-            <div class="category-count">95+ việc làm mở</div>
+            <div class="category-name">Thiết kế / Sáng tạo</div>
+            <div class="category-count">Khám phá việc làm mở</div>
           </div>
         </a>
       </div>
@@ -284,97 +274,89 @@
   <script src="../js/api.js"></script>
   <script src="../js/navbar.js"></script>
   <script>
-    // Dữ liệu việc làm mẫu hiển thị trên trang chủ
-    const featuredJobs = [
-      {
-        id: 1,
-        title: "Lập trình viên Backend Python (FastAPI)",
-        company: "FPT Software",
-        location: "Hà Nội",
-        salary: "18 - 30 triệu",
-        type: "Toàn thời gian",
-        deadline: "30/11/2026",
-        tags: ["Python", "FastAPI", "MySQL", "Docker"]
-      },
-      {
-        id: 2,
-        title: "Chuyên viên Quản trị CSDL (Database Administrator)",
-        company: "Viettel Solutions",
-        location: "Hà Nội",
-        salary: "20 - 35 triệu",
-        type: "Toàn thời gian",
-        deadline: "15/12/2026",
-        tags: ["MySQL", "SQL Server", "Performance Tuning"]
-      },
-      {
-        id: 3,
-        title: "Frontend Web Developer (Vue / JavaScript)",
-        company: "VNG Corporation",
-        location: "TP. Hồ Chí Minh",
-        salary: "16 - 26 triệu",
-        type: "Toàn thời gian",
-        deadline: "05/12/2026",
-        tags: ["JavaScript", "HTML/CSS", "UI/UX", "REST API"]
-      },
-      {
-        id: 4,
-        title: "Chuyên viên Tuyển dụng Nhân sự (Senior IT Recruiter)",
-        company: "Tiki Corp",
-        location: "TP. Hồ Chí Minh",
-        salary: "15 - 22 triệu",
-        type: "Toàn thời gian",
-        deadline: "25/11/2026",
-        tags: ["HR", "IT Sourcing", "Interviewing"]
-      },
-      {
-        id: 5,
-        title: "Chuyên viên Marketing số (Digital Marketing Specialist)",
-        company: "Shopee Việt Nam",
-        location: "Đà Nẵng",
-        salary: "12 - 18 triệu",
-        type: "Toàn thời gian",
-        deadline: "10/12/2026",
-        tags: ["SEO", "Google Ads", "Content", "Social"]
-      },
-      {
-        id: 6,
-        title: "Thực tập sinh Lập trình Web (Web Developer Intern)",
-        company: "VNPT Technology",
-        location: "Hà Nội",
-        salary: "5 - 8 triệu",
-        type: "Thực tập",
-        deadline: "20/12/2026",
-        tags: ["Python", "JavaScript", "Internship"]
-      }
-    ];
-
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
+      const catSel = document.getElementById("homeCategorySelect");
+      const locSel = document.getElementById("homeLocationSelect");
       const grid = document.getElementById("latestJobsGrid");
-      if (!grid) return;
 
-      grid.innerHTML = featuredJobs.map(job => `
-        <div class="job-card">
-          <div class="job-card-header">
-            <div class="company-logo">${job.company.charAt(0)}</div>
-            <div class="job-info">
-              <div class="job-title"><a href="job-detail.html?id=${job.id}" style="color: inherit;">${job.title}</a></div>
-              <div class="job-company">${job.company}</div>
+      try {
+        const [cats, locs] = await Promise.all([
+          api("/api/catalog/categories"),
+          api("/api/catalog/locations"),
+        ]);
+        if (catSel) {
+          cats.forEach((c) => {
+            const opt = document.createElement("option");
+            opt.value = c.id;
+            opt.textContent = c.name;
+            catSel.appendChild(opt);
+          });
+        }
+        if (locSel) {
+          locs.forEach((l) => {
+            const opt = document.createElement("option");
+            opt.value = l.id;
+            opt.textContent = l.name;
+            locSel.appendChild(opt);
+          });
+        }
+      } catch (e) { /* Bỏ qua nếu BackEnd chưa chạy */ }
+
+      if (!grid) return;
+      grid.innerHTML = `<div class="card text-center" style="grid-column: 1 / -1;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải việc làm mới nhất...</div>`;
+
+      try {
+        const jobs = await api("/api/jobs");
+        if (jobs.length === 0) {
+          grid.innerHTML = `
+            <div class="card text-center" style="grid-column: 1 / -1; padding: 36px;">
+              <i class="fa-solid fa-briefcase" style="font-size: 2rem; color: var(--text-light); margin-bottom: 10px;"></i>
+              <h3>Chưa có tin tuyển dụng nào được duyệt hiển thị</h3>
+              <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 6px;">
+                Nhà tuyển dụng có thể đăng nhập để tạo tin mới và Admin phê duyệt để hiển thị tại đây.
+              </p>
             </div>
+          `;
+          return;
+        }
+
+        grid.innerHTML = jobs.slice(0, 6).map((job) => {
+          const logoHtml = job.company_logo_url
+            ? `<img src="${resolveMediaUrl(job.company_logo_url)}" alt="" style="width:100%; height:100%; object-fit:cover; border-radius:var(--radius-sm);">`
+            : escapeHtml((job.company_name || "C").charAt(0).toUpperCase());
+          const tags = (job.positions || []).map((p) => p.title);
+          return `
+            <div class="job-card">
+              <div class="job-card-header">
+                <div class="company-logo">${logoHtml}</div>
+                <div class="job-info">
+                  <div class="job-title"><a href="job-detail.html?id=${job.id}" style="color: inherit;">${escapeHtml(job.title)}</a></div>
+                  <div class="job-company">${escapeHtml(job.company_name)}</div>
+                </div>
+              </div>
+              <div class="job-details">
+                <span class="job-detail-item"><i class="fa-solid fa-location-dot"></i> ${escapeHtml(job.location_name)}</span>
+                <span class="job-detail-item job-salary"><i class="fa-solid fa-money-bill-wave"></i> ${formatSalaryRange(job.salary_min, job.salary_max)}</span>
+                <span class="job-detail-item"><i class="fa-solid fa-briefcase"></i> ${JOB_TYPE_NAMES[job.job_type] || job.job_type}</span>
+              </div>
+              <div class="job-tags">
+                <span class="job-tag">${escapeHtml(job.category_name)}</span>
+                ${tags.slice(0, 3).map((t) => `<span class="job-tag">${escapeHtml(t)}</span>`).join("")}
+              </div>
+              <div class="job-card-footer">
+                <span><i class="fa-regular fa-clock"></i> Hạn: ${formatDate(job.deadline)}</span>
+                <a href="job-detail.html?id=${job.id}" class="btn btn-primary btn-sm">Xem chi tiết</a>
+              </div>
+            </div>
+          `;
+        }).join("");
+      } catch (err) {
+        grid.innerHTML = `
+          <div class="card text-center" style="grid-column: 1 / -1; color: var(--danger);">
+            <i class="fa-solid fa-circle-exclamation"></i> ${escapeHtml(err.message)}
           </div>
-          <div class="job-details">
-            <span class="job-detail-item"><i class="fa-solid fa-location-dot"></i> ${job.location}</span>
-            <span class="job-detail-item job-salary"><i class="fa-solid fa-money-bill-wave"></i> ${job.salary}</span>
-            <span class="job-detail-item"><i class="fa-solid fa-briefcase"></i> ${job.type}</span>
-          </div>
-          <div class="job-tags">
-            ${job.tags.map(t => `<span class="job-tag">${t}</span>`).join("")}
-          </div>
-          <div class="job-card-footer">
-            <span><i class="fa-regular fa-clock"></i> Hạn: ${job.deadline}</span>
-            <a href="job-detail.html?id=${job.id}" class="btn btn-primary btn-sm">Ứng tuyển</a>
-          </div>
-        </div>
-      `).join("");
+        `;
+      }
     });
   </script>
 </body>

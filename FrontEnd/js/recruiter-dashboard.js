@@ -1,0 +1,686 @@
+// ==========================================================================
+// RECRUITER DASHBOARD MODULE (Sprint 2: TRIS-43, TRIS-47, TRIS-51, TRIS-55)
+// ==========================================================================
+
+let recruiterJobs = [];
+let recruiterCompany = null;
+let recruiterFilterStatus = "";
+let catalogCategories = [];
+let catalogLocations = [];
+
+async function ensureCatalogLoaded() {
+  if (catalogCategories.length === 0) {
+    catalogCategories = await api("/api/catalog/categories");
+  }
+  if (catalogLocations.length === 0) {
+    catalogLocations = await api("/api/catalog/locations");
+  }
+}
+
+async function renderRecruiterViews(tabId, container, title, subtitle, actions) {
+  if (tabId === "company-profile") {
+    title.textContent = "Hồ sơ thông tin công ty";
+    subtitle.textContent = "Cập nhật thương hiệu tuyển dụng, logo và thông tin giới thiệu công ty (TRIS-43)";
+    container.innerHTML = `<div class="card text-center" style="padding: 36px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải hồ sơ công ty...</div>`;
+
+    try {
+      recruiterCompany = await api("/api/company/me");
+    } catch (err) {
+      container.innerHTML = `<div class="msg error" style="display:flex;">Không tải được thông tin công ty: ${escapeHtml(err.message)}</div>`;
+      return;
+    }
+
+    renderCompanyProfileForm(container, recruiterCompany);
+    return;
+  }
+
+  if (tabId === "manage-jobs") {
+    title.textContent = "Quản lý tin tuyển dụng";
+    subtitle.textContent = "Đăng tin, quản lý vị trí/yêu cầu và trạng thái hiển thị (TRIS-47, TRIS-51, TRIS-55)";
+    actions.innerHTML = `
+      <button class="btn btn-primary btn-sm" onclick="openRecruiterJobModal()">
+        <i class="fa-solid fa-plus"></i> Đăng tin mới
+      </button>
+    `;
+
+    container.innerHTML = `<div class="card text-center" style="padding: 36px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách tin...</div>`;
+
+    try {
+      await ensureCatalogLoaded();
+      const q = recruiterFilterStatus ? `?status=${encodeURIComponent(recruiterFilterStatus)}` : "";
+      recruiterJobs = await api("/api/recruiter/jobs" + q);
+    } catch (err) {
+      container.innerHTML = `<div class="msg error" style="display:flex;">Không tải được tin tuyển dụng: ${escapeHtml(err.message)}</div>`;
+      return;
+    }
+
+    renderRecruiterJobsTable(container);
+    return;
+  }
+
+  if (tabId === "candidate-apps") {
+    title.textContent = "Hồ sơ ứng viên ứng tuyển";
+    subtitle.textContent = "Tiếp nhận và xử lý hồ sơ ứng viên nộp vào các tin tuyển dụng (Sprint 3)";
+    container.innerHTML = `
+      <div class="empty-state">
+        <i class="fa-solid fa-users" style="font-size: 2.2rem; color: var(--primary); margin-bottom: 10px;"></i>
+        <h3>Chưa có hồ sơ ứng tuyển</h3>
+        <p style="margin: 8px 0 16px;">Luồng ứng viên nộp hồ sơ và nhà tuyển dụng duyệt CV sẽ được triển khai ở Sprint 3.</p>
+        <button class="btn btn-primary btn-sm" onclick="switchTab('manage-jobs')"><i class="fa-solid fa-list-check"></i> Quản lý tin tuyển dụng</button>
+      </div>
+    `;
+    return;
+  }
+
+  // Overview
+  title.textContent = "Tổng quan Nhà tuyển dụng";
+  subtitle.textContent = "Theo dõi các tin tuyển dụng của công ty và trạng thái kiểm duyệt";
+  actions.innerHTML = `
+    <button class="btn btn-primary btn-sm" onclick="openRecruiterJobModal()">
+      <i class="fa-solid fa-plus"></i> Đăng tin mới
+    </button>
+  `;
+
+  container.innerHTML = `<div class="card text-center" style="padding: 36px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải tổng quan...</div>`;
+
+  try {
+    const [jobs, company] = await Promise.all([
+      api("/api/recruiter/jobs"),
+      api("/api/company/me"),
+    ]);
+    recruiterJobs = jobs;
+    recruiterCompany = company;
+  } catch (err) {
+    container.innerHTML = `<div class="msg error" style="display:flex;">Không tải được dữ liệu: ${escapeHtml(err.message)}</div>`;
+    return;
+  }
+
+  const total = recruiterJobs.length;
+  const approved = recruiterJobs.filter((j) => j.status === "APPROVED").length;
+  const pending = recruiterJobs.filter((j) => j.status === "PENDING").length;
+  const rejected = recruiterJobs.filter((j) => j.status === "REJECTED").length;
+
+  const today = new Date();
+  const nearDeadlineJobs = recruiterJobs.filter((j) => {
+    if (j.status !== "APPROVED" || !j.deadline) return false;
+    const diffDays = (new Date(j.deadline) - today) / (1000 * 60 * 60 * 24);
+    return diffDays >= 0 && diffDays <= 7;
+  });
+
+  container.innerHTML = `
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-icon blue"><i class="fa-solid fa-bullhorn"></i></div>
+        <div>
+          <div class="stat-val">${total}</div>
+          <div class="stat-lbl">Tổng số tin đã tạo</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div>
+        <div>
+          <div class="stat-val">${approved}</div>
+          <div class="stat-lbl">Đang hiển thị</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon yellow"><i class="fa-solid fa-hourglass-half"></i></div>
+        <div>
+          <div class="stat-val">${pending}</div>
+          <div class="stat-lbl">Chờ Admin duyệt</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon red"><i class="fa-solid fa-circle-xmark"></i></div>
+        <div>
+          <div class="stat-val">${rejected}</div>
+          <div class="stat-lbl">Cần chỉnh sửa lại</div>
+        </div>
+      </div>
+    </div>
+
+    ${nearDeadlineJobs.length > 0 ? `
+      <div class="notice-box">
+        <div class="d-flex align-center gap-2">
+          <i class="fa-solid fa-circle-exclamation"></i>
+          <div><strong>Cảnh báo sắp hết hạn:</strong> Bạn có ${nearDeadlineJobs.length} tin đang hiển thị sẽ hết hạn trong vòng 7 ngày tới (${escapeHtml(nearDeadlineJobs[0].title)}).</div>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="switchTab('manage-jobs')">Kiểm tra ngay</button>
+      </div>
+    ` : ""}
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-list-check"></i> Tin tuyển dụng gần đây (${escapeHtml(recruiterCompany.name)})</div>
+        <button class="btn btn-secondary btn-sm" onclick="switchTab('manage-jobs')">Quản lý tất cả &rarr;</button>
+      </div>
+      ${recruiterJobs.length === 0
+        ? `<p style="color: var(--text-muted); font-size: 0.9rem;">Bạn chưa có tin tuyển dụng nào. Hãy bấm <strong>Đăng tin mới</strong> để bắt đầu!</p>`
+        : `<div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tiêu đề</th>
+                  <th>Địa điểm</th>
+                  <th>Hạn nộp</th>
+                  <th>Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${recruiterJobs.slice(0, 5).map((j) => {
+                  const st = JOB_STATUS_NAMES[j.status] || { label: j.status, badge: "badge-neutral" };
+                  return `
+                    <tr>
+                      <td><strong>${escapeHtml(j.title)}</strong></td>
+                      <td>${escapeHtml(j.location_name)}</td>
+                      <td>${formatDate(j.deadline)}</td>
+                      <td><span class="badge ${st.badge}">${st.label}</span></td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>`
+      }
+    </div>
+  `;
+}
+
+// --- TRIS-43: Hồ sơ công ty ---
+function renderCompanyProfileForm(container, company) {
+  const initial = (company.name || "C").charAt(0).toUpperCase();
+  const logoHtml = company.logo_url
+    ? `<img src="${resolveMediaUrl(company.logo_url)}" alt="Logo công ty">`
+    : escapeHtml(initial);
+
+  container.innerHTML = `
+    <div class="card" style="max-width: 820px;">
+      <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-building"></i> Thông tin doanh nghiệp</div>
+      </div>
+
+      <div class="media-preview-box">
+        <div class="media-preview-img">${logoHtml}</div>
+        <div style="flex: 1;">
+          <div style="font-weight: 600;">Logo công ty</div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 8px;">Chấp nhận PNG, JPG, WEBP tối đa 2MB. Logo sẽ hiển thị trên các tin tuyển dụng.</div>
+          <input type="file" id="companyLogoInput" accept=".png,.jpg,.jpeg,.webp" style="display:none;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('companyLogoInput').click()">
+            <i class="fa-solid fa-image"></i> Tải lên logo mới
+          </button>
+        </div>
+      </div>
+
+      <div id="companyMsg" class="msg"></div>
+
+      <form id="companyForm">
+        <div class="form-group">
+          <label class="form-label">Tên công ty / Doanh nghiệp <span style="color:var(--danger)">*</span></label>
+          <input type="text" class="form-control" name="name" value="${escapeHtml(company.name)}" required>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Địa chỉ trụ sở</label>
+            <input type="text" class="form-control" name="address" value="${escapeHtml(company.address || '')}" placeholder="VD: Tầng 10, Cầu Giấy, Hà Nội">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Website công ty</label>
+            <input type="url" class="form-control" name="website" value="${escapeHtml(company.website || '')}" placeholder="https://company.com">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Giới thiệu về công ty</label>
+          <textarea class="form-control" name="description" rows="4" placeholder="Mô tả lĩnh vực hoạt động, văn hóa doanh nghiệp, quy mô...">${escapeHtml(company.description || '')}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">
+          <i class="fa-solid fa-floppy-disk"></i> Lưu thông tin công ty
+        </button>
+      </form>
+    </div>
+  `;
+
+  document.getElementById("companyLogoInput")?.addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      recruiterCompany = await api("/api/company/me/logo", { method: "POST", body: fd });
+      renderCompanyProfileForm(container, recruiterCompany);
+      showMessage(document.getElementById("companyMsg"), "Cập nhật logo công ty thành công!", true);
+    } catch (err) {
+      showMessage(document.getElementById("companyMsg"), err.message, false);
+    }
+  });
+
+  document.getElementById("companyForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const msgEl = document.getElementById("companyMsg");
+    try {
+      recruiterCompany = await api("/api/company/me", {
+        method: "PUT",
+        body: JSON.stringify({
+          name: f.name.value.trim(),
+          address: f.address.value.trim() || null,
+          website: f.website.value.trim() || null,
+          description: f.description.value.trim() || null,
+        }),
+      });
+      showMessage(msgEl, "Đã lưu hồ sơ công ty vào CSDL!", true);
+    } catch (err) {
+      showMessage(msgEl, err.message, false);
+    }
+  });
+}
+
+// --- TRIS-47, TRIS-51, TRIS-55: Bảng tin tuyển dụng ---
+function renderRecruiterJobsTable(container) {
+  const statusOptions = [
+    { val: "", label: "Tất cả trạng thái" },
+    { val: "DRAFT", label: "Bản nháp" },
+    { val: "PENDING", label: "Chờ duyệt" },
+    { val: "APPROVED", label: "Đang hiển thị" },
+    { val: "REJECTED", label: "Bị từ chối" },
+    { val: "HIDDEN", label: "Đang ẩn" },
+    { val: "CLOSED", label: "Đã đóng" },
+  ];
+
+  container.innerHTML = `
+    <div class="card">
+      <div class="filter-bar">
+        <div class="d-flex align-center gap-2">
+          <label style="font-size: 0.9rem; font-weight: 600;">Lọc trạng thái:</label>
+          <select class="form-select" style="width: auto; padding: 6px 12px;" id="recruiterStatusFilter">
+            ${statusOptions.map((o) => `<option value="${o.val}" ${recruiterFilterStatus === o.val ? 'selected' : ''}>${o.label}</option>`).join("")}
+          </select>
+        </div>
+        <div style="font-size: 0.85rem; color: var(--text-muted);">Hiển thị <strong>${recruiterJobs.length}</strong> tin tuyển dụng</div>
+      </div>
+
+      ${recruiterJobs.length === 0
+        ? `<div class="empty-state">
+            <i class="fa-solid fa-briefcase" style="font-size: 2rem; color: var(--text-light); margin-bottom: 10px;"></i>
+            <p>Không có tin tuyển dụng nào phù hợp.</p>
+          </div>`
+        : `<div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tin tuyển dụng</th>
+                  <th>Ngành / Địa điểm</th>
+                  <th>Mức lương</th>
+                  <th>Hạn nộp</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${recruiterJobs.map((j) => {
+                  const st = JOB_STATUS_NAMES[j.status] || { label: j.status, badge: "badge-neutral" };
+                  return `
+                    <tr>
+                      <td>
+                        <div><strong>${escapeHtml(j.title)}</strong></div>
+                        <div style="font-size: 0.78rem; color: var(--text-muted);">
+                          ${(j.positions || []).length} vị trí &bull; ${(j.requirements || []).length} yêu cầu &bull; SL: ${j.quantity}
+                        </div>
+                        ${j.status === 'REJECTED' && j.rejection_reason
+                          ? `<div class="reject-reason"><i class="fa-solid fa-circle-exclamation"></i> Lý do từ chối: ${escapeHtml(j.rejection_reason)}</div>`
+                          : ""}
+                      </td>
+                      <td>
+                        <div>${escapeHtml(j.category_name)}</div>
+                        <div style="font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(j.location_name)}</div>
+                      </td>
+                      <td style="white-space: nowrap;">${formatSalaryRange(j.salary_min, j.salary_max)}</td>
+                      <td style="white-space: nowrap;">${formatDate(j.deadline)}</td>
+                      <td><span class="badge ${st.badge}">${st.label}</span></td>
+                      <td>
+                        <div class="d-flex gap-2" style="flex-wrap: wrap;">
+                          <button class="btn btn-secondary btn-sm" onclick="openPositionsReqModal(${j.id})" title="Quản lý vị trí & yêu cầu (TRIS-55)">
+                            <i class="fa-solid fa-list-ul"></i> Vị trí/YC
+                          </button>
+                          ${j.status !== 'CLOSED' ? `
+                            <button class="btn btn-secondary btn-sm" onclick="openRecruiterJobModal(${j.id})" title="Sửa tin">
+                              <i class="fa-solid fa-pen"></i>
+                            </button>
+                          ` : ""}
+                          ${(j.status === 'DRAFT' || j.status === 'REJECTED') ? `
+                            <button class="btn btn-primary btn-sm" onclick="changeRecruiterJobStatus(${j.id}, 'PENDING')">Gửi duyệt</button>
+                          ` : ""}
+                          ${j.status === 'APPROVED' ? `
+                            <button class="btn btn-secondary btn-sm" onclick="changeRecruiterJobStatus(${j.id}, 'HIDDEN')" title="Tạm ẩn tin"><i class="fa-solid fa-eye-slash"></i></button>
+                          ` : ""}
+                          ${j.status === 'HIDDEN' ? `
+                            <button class="btn btn-success btn-sm" onclick="changeRecruiterJobStatus(${j.id}, 'APPROVED')" title="Hiện lại tin"><i class="fa-solid fa-eye"></i></button>
+                          ` : ""}
+                          ${j.status !== 'CLOSED' ? `
+                            <button class="btn btn-secondary btn-sm" onclick="changeRecruiterJobStatus(${j.id}, 'CLOSED')" title="Đóng tin"><i class="fa-solid fa-lock"></i></button>
+                          ` : ""}
+                          <button class="btn btn-danger btn-sm" onclick="deleteRecruiterJob(${j.id})" title="Xóa tin">
+                            <i class="fa-solid fa-trash"></i>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>`
+      }
+    </div>
+  `;
+
+  document.getElementById("recruiterStatusFilter")?.addEventListener("change", (e) => {
+    recruiterFilterStatus = e.target.value;
+    switchTab("manage-jobs");
+  });
+}
+
+// --- Modal tạo / sửa tin tuyển dụng (TRIS-47 & TRIS-51) ---
+async function openRecruiterJobModal(jobId = null) {
+  try {
+    await ensureCatalogLoaded();
+  } catch (err) {
+    alert("Không tải được danh mục ngành nghề / địa điểm: " + err.message);
+    return;
+  }
+
+  let job = null;
+  if (jobId) {
+    job = recruiterJobs.find((j) => j.id === jobId);
+    if (!job) {
+      job = await api(`/api/recruiter/jobs/${jobId}`);
+    }
+  }
+
+  const defaultDeadline = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+  openAppModal(
+    job ? '<i class="fa-solid fa-pen"></i> Chỉnh sửa tin tuyển dụng' : '<i class="fa-solid fa-plus-circle"></i> Đăng tin tuyển dụng mới',
+    `
+      <div id="jobModalMsg" class="msg"></div>
+      <form id="recruiterJobForm">
+        <div class="form-group">
+          <label class="form-label">Tiêu đề công việc <span style="color:var(--danger)">*</span></label>
+          <input type="text" class="form-control" name="title" value="${escapeHtml(job?.title || '')}" placeholder="VD: Lập trình viên Python / FastAPI" required>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Ngành nghề <span style="color:var(--danger)">*</span></label>
+            <select class="form-select" name="category_id" required>
+              ${catalogCategories.map((c) => `<option value="${c.id}" ${job?.category_id === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Địa điểm <span style="color:var(--danger)">*</span></label>
+            <select class="form-select" name="location_id" required>
+              ${catalogLocations.map((l) => `<option value="${l.id}" ${job?.location_id === l.id ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Mức lương tối thiểu (VNĐ)</label>
+            <input type="number" class="form-control" name="salary_min" min="0" value="${job?.salary_min ?? ''}" placeholder="12000000">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Mức lương tối đa (VNĐ)</label>
+            <input type="number" class="form-control" name="salary_max" min="0" value="${job?.salary_max ?? ''}" placeholder="25000000">
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Hình thức làm việc</label>
+            <select class="form-select" name="job_type">
+              ${Object.entries(JOB_TYPE_NAMES).map(([k, v]) => `<option value="${k}" ${(job?.job_type || 'FULL_TIME') === k ? 'selected' : ''}>${v}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Số lượng & Hạn nộp</label>
+            <div style="display:grid; grid-template-columns: 90px 1fr; gap: 8px;">
+              <input type="number" class="form-control" name="quantity" min="1" value="${job?.quantity || 1}" title="Số lượng tuyển" required>
+              <input type="date" class="form-control" name="deadline" value="${job?.deadline || defaultDeadline}" required>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Mô tả công việc <span style="color:var(--danger)">*</span></label>
+          <textarea class="form-control" name="description" rows="4" placeholder="Mô tả chi tiết trách nhiệm công việc..." required>${escapeHtml(job?.description || '')}</textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Quyền lợi được hưởng</label>
+          <textarea class="form-control" name="benefits" rows="3" placeholder="Lương thưởng, bảo hiểm, chế độ đãi ngộ...">${escapeHtml(job?.benefits || '')}</textarea>
+        </div>
+
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.9rem;">
+            <input type="checkbox" name="submit_for_review" ${!job || job.status !== 'DRAFT' ? 'checked' : ''} style="width:auto;">
+            <span>Gửi Admin kiểm duyệt ngay (bỏ chọn để lưu Bản nháp)</span>
+          </label>
+        </div>
+
+        <div class="d-flex justify-between mt-4">
+          <button type="button" class="btn btn-secondary" onclick="closeAppModal()">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="saveJobBtn">
+            <i class="fa-solid fa-paper-plane"></i> ${job ? 'Lưu thay đổi' : 'Tạo tin tuyển dụng'}
+          </button>
+        </div>
+      </form>
+    `,
+    "720px"
+  );
+
+  document.getElementById("recruiterJobForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const msgEl = document.getElementById("jobModalMsg");
+    const btn = document.getElementById("saveJobBtn");
+
+    const payload = {
+      title: f.title.value.trim(),
+      category_id: Number(f.category_id.value),
+      location_id: Number(f.location_id.value),
+      salary_min: f.salary_min.value ? Number(f.salary_min.value) : null,
+      salary_max: f.salary_max.value ? Number(f.salary_max.value) : null,
+      job_type: f.job_type.value,
+      quantity: Number(f.quantity.value || 1),
+      deadline: f.deadline.value,
+      description: f.description.value.trim(),
+      benefits: f.benefits.value.trim() || null,
+      submit_for_review: f.submit_for_review.checked,
+    };
+
+    btn.disabled = true;
+    try {
+      if (job) {
+        await api(`/api/recruiter/jobs/${job.id}`, { method: "PUT", body: JSON.stringify(payload) });
+      } else {
+        await api("/api/recruiter/jobs", { method: "POST", body: JSON.stringify(payload) });
+      }
+      closeAppModal();
+      switchTab("manage-jobs");
+    } catch (err) {
+      showMessage(msgEl, err.message, false);
+      btn.disabled = false;
+    }
+  });
+}
+
+async function changeRecruiterJobStatus(jobId, newStatus) {
+  const labels = {
+    PENDING: "gửi tin này cho Admin duyệt",
+    HIDDEN: "tạm ẩn tin này khỏi trang tìm việc",
+    APPROVED: "hiển thị lại tin này",
+    CLOSED: "đóng tin tuyển dụng này (không thể mở sửa lại)",
+  };
+  if (!confirm(`Bạn chắc chắn muốn ${labels[newStatus] || newStatus}?`)) return;
+  try {
+    await api(`/api/recruiter/jobs/${jobId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: newStatus }),
+    });
+    switchTab("manage-jobs");
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function deleteRecruiterJob(jobId) {
+  if (!confirm("Bạn chắc chắn muốn xóa vĩnh viễn tin tuyển dụng này?")) return;
+  try {
+    await api(`/api/recruiter/jobs/${jobId}`, { method: "DELETE" });
+    switchTab("manage-jobs");
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+// --- TRIS-55: Modal quản lý vị trí & yêu cầu công việc ---
+async function openPositionsReqModal(jobId) {
+  let job;
+  try {
+    job = await api(`/api/recruiter/jobs/${jobId}`);
+  } catch (err) {
+    alert(err.message);
+    return;
+  }
+
+  const positions = job.positions || [];
+  const reqs = job.requirements || [];
+
+  openAppModal(
+    `<i class="fa-solid fa-list-ul"></i> Vị trí & Yêu cầu: ${escapeHtml(job.title)}`,
+    `
+      <div id="posReqMsg" class="msg"></div>
+
+      <h4 style="margin-bottom: 10px; font-size: 1rem;">1. Các vị trí cần tuyển (${positions.length})</h4>
+      <div style="margin-bottom: 12px;">
+        ${positions.length === 0
+          ? `<p style="font-size: 0.85rem; color: var(--text-muted);">Chưa tách vị trí con (đang áp dụng chung cho tin).</p>`
+          : positions.map((p) => `
+              <div class="req-row">
+                <div><strong>${escapeHtml(p.title)}</strong> <span class="badge badge-primary">SL: ${p.quantity}</span></div>
+                <button class="icon-btn danger" onclick="deleteJobPosition(${job.id}, ${p.id})" title="Xóa vị trí"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            `).join("")
+        }
+      </div>
+
+      <form id="addPosForm" style="display:grid; grid-template-columns: 1fr 90px auto; gap: 8px; margin-bottom: 24px;">
+        <input type="text" class="form-control" name="title" placeholder="Tên vị trí (VD: Backend Python)" required>
+        <input type="number" class="form-control" name="quantity" min="1" value="1" required>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Thêm vị trí</button>
+      </form>
+
+      <hr style="border: none; border-top: 1px solid var(--border); margin: 16px 0;">
+
+      <h4 style="margin-bottom: 10px; font-size: 1rem;">2. Yêu cầu công việc (${reqs.length})</h4>
+      <div style="margin-bottom: 12px;">
+        ${reqs.length === 0
+          ? `<p style="font-size: 0.85rem; color: var(--text-muted);">Chưa có yêu cầu chi tiết.</p>`
+          : reqs.map((r) => `
+              <div class="req-row">
+                <div>
+                  <span class="badge badge-neutral">${REQ_TYPE_NAMES[r.type] || r.type}</span>
+                  <span class="badge ${r.is_required ? 'badge-warning' : 'badge-neutral'}">${r.is_required ? 'Bắt buộc' : 'Ưu tiên'}</span>
+                  <span style="margin-left: 6px;">${escapeHtml(r.content)}</span>
+                </div>
+                <button class="icon-btn danger" onclick="deleteJobRequirement(${job.id}, ${r.id})" title="Xóa yêu cầu"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            `).join("")
+        }
+      </div>
+
+      <form id="addReqForm">
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Loại yêu cầu</label>
+            <select class="form-select" name="type">
+              ${Object.entries(REQ_TYPE_NAMES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Áp dụng cho vị trí</label>
+            <select class="form-select" name="position_id">
+              <option value="">Toàn bộ tin tuyển dụng</option>
+              ${positions.map((p) => `<option value="${p.id}">${escapeHtml(p.title)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nội dung yêu cầu <span style="color:var(--danger)">*</span></label>
+          <input type="text" class="form-control" name="content" placeholder="VD: Có tối thiểu 1 năm kinh nghiệm Python / FastAPI" required>
+        </div>
+        <div class="d-flex justify-between align-center">
+          <label style="display:flex; align-items:center; gap:6px; font-size:0.88rem; cursor:pointer;">
+            <input type="checkbox" name="is_required" checked style="width:auto;">
+            <span>Yêu cầu bắt buộc</span>
+          </label>
+          <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Thêm yêu cầu</button>
+        </div>
+      </form>
+    `,
+    "720px"
+  );
+
+  document.getElementById("addPosForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await api(`/api/recruiter/jobs/${job.id}/positions`, {
+        method: "POST",
+        body: JSON.stringify({ title: f.title.value.trim(), quantity: Number(f.quantity.value || 1) }),
+      });
+      await openPositionsReqModal(job.id);
+      if (currentTab === "manage-jobs") switchTab("manage-jobs");
+    } catch (err) {
+      showMessage(document.getElementById("posReqMsg"), err.message, false);
+    }
+  });
+
+  document.getElementById("addReqForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await api(`/api/recruiter/jobs/${job.id}/requirements`, {
+        method: "POST",
+        body: JSON.stringify({
+          position_id: f.position_id.value ? Number(f.position_id.value) : null,
+          type: f.type.value,
+          content: f.content.value.trim(),
+          is_required: f.is_required.checked,
+        }),
+      });
+      await openPositionsReqModal(job.id);
+      if (currentTab === "manage-jobs") switchTab("manage-jobs");
+    } catch (err) {
+      showMessage(document.getElementById("posReqMsg"), err.message, false);
+    }
+  });
+}
+
+async function deleteJobPosition(jobId, posId) {
+  try {
+    await api(`/api/recruiter/jobs/${jobId}/positions/${posId}`, { method: "DELETE" });
+    await openPositionsReqModal(jobId);
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function deleteJobRequirement(jobId, reqId) {
+  try {
+    await api(`/api/recruiter/jobs/${jobId}/requirements/${reqId}`, { method: "DELETE" });
+    await openPositionsReqModal(jobId);
+  } catch (err) {
+    alert(err.message);
+  }
+}
