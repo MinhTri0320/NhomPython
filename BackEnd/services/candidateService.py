@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 
 from models.candidateProfile import CandidateProfile
 from models.candidateResume import CandidateCV, Education, Experience, Skill
+from models.job import Job
+from models.savedJob import SavedJob
 from models.user import User
 from schemas.candidate import (
     CandidateProfileOut,
@@ -277,3 +279,55 @@ def get_cv_file(db: Session, user: User, cv_id: int) -> tuple[CandidateCV, Path]
     if not abs_path.is_file():
         raise AppError(404, "Tệp CV không còn tồn tại trên máy chủ")
     return cv, abs_path
+
+
+# ---------------------------------------------------------------- Việc làm đã lưu
+
+def list_saved_jobs(db: Session, user: User) -> list[SavedJob]:
+    rows = list(
+        db.scalars(
+            select(SavedJob)
+            .where(SavedJob.candidate_id == user.id)
+            .order_by(SavedJob.created_at.desc(), SavedJob.id.desc())
+        ).all()
+    )
+    return [row for row in rows if row.job is not None]
+
+
+def list_saved_job_ids(db: Session, user: User) -> list[int]:
+    return list(
+        db.scalars(
+            select(SavedJob.job_id)
+            .where(SavedJob.candidate_id == user.id)
+            .order_by(SavedJob.created_at.desc(), SavedJob.id.desc())
+        ).all()
+    )
+
+
+def save_job(db: Session, user: User, job_id: int) -> SavedJob:
+    job = db.get(Job, job_id)
+    if job is None:
+        raise AppError(404, "Không tìm thấy tin tuyển dụng")
+    if job.status != "APPROVED":
+        raise AppError(400, "Chỉ có thể lưu tin tuyển dụng đang hiển thị công khai")
+
+    existing = db.scalar(
+        select(SavedJob).where(SavedJob.candidate_id == user.id, SavedJob.job_id == job_id)
+    )
+    if existing is not None:
+        return existing
+
+    saved = SavedJob(candidate_id=user.id, job_id=job_id)
+    db.add(saved)
+    db.commit()
+    db.refresh(saved)
+    return saved
+
+
+def unsave_job(db: Session, user: User, job_id: int) -> None:
+    existing = db.scalar(
+        select(SavedJob).where(SavedJob.candidate_id == user.id, SavedJob.job_id == job_id)
+    )
+    if existing is not None:
+        db.delete(existing)
+        db.commit()

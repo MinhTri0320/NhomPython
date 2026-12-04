@@ -66,6 +66,14 @@
   background-color: #059669;
 }
 
+.btn-warning {
+  background-color: var(--warning);
+  color: #ffffff !important;
+}
+.btn-warning:hover {
+  background-color: #d97706;
+}
+
 .btn-sm {
   padding: 6px 12px;
   font-size: 0.85rem;
@@ -346,4 +354,91 @@ tbody tr:hover {
   font-size: 1.3rem;
   color: var(--text-muted);
   cursor: pointer;
+}
+
+/* ==========================================================================
+   POPUP XÁC NHẬN & THÔNG BÁO NHỎ GỌN (CONFIRM / ALERT DIALOG)
+   ========================================================================== */
+.confirm-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(3px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 1200;
+  padding: 20px;
+}
+
+.confirm-modal-overlay.show {
+  display: flex;
+}
+
+.confirm-modal-box {
+  width: 100%;
+  max-width: 420px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+
+.confirm-modal-icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+}
+
+.confirm-modal-icon.primary {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.confirm-modal-icon.danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.confirm-modal-icon.warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.confirm-modal-icon.success {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.confirm-modal-title {
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 0 0 8px;
+}
+
+.confirm-modal-message {
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  line-height: 1.55;
+  margin: 0 0 22px;
+  white-space: pre-line;
+}
+
+.confirm-modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.confirm-modal-actions .btn {
+  flex: 1;
+  min-width: 110px;
 }

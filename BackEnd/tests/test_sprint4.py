@@ -32,7 +32,7 @@ from schemas.sprint4 import (
     JobReportCreateIn,
     JobReportHandleIn,
 )
-from services import adminService, exportService, jobService, notificationService, statsService, tokenService
+from services import adminService, candidateService, exportService, jobService, notificationService, statsService, tokenService
 from services.errors import AppError
 from services.security import verify_password
 
@@ -442,6 +442,40 @@ class Sprint4ServiceIntegrationTest(unittest.TestCase):
         self.db.refresh(j1)
         self.assertEqual(j1.status, "PENDING")
         self.assertIn("2 báo cáo vi phạm", JobOut.from_job(j1).moderation_note or "")
+
+    def test_candidate_saved_jobs_flow(self):
+        # Lưu tin APPROVED -> thành công
+        saved = candidateService.save_job(self.db, self.candidate, self.job.id)
+        self.assertEqual(saved.job_id, self.job.id)
+        self.assertEqual(candidateService.list_saved_job_ids(self.db, self.candidate), [self.job.id])
+
+        # Lưu trùng lần 2 -> idempotent, vẫn chỉ có 1 bản ghi
+        saved_again = candidateService.save_job(self.db, self.candidate, self.job.id)
+        self.assertEqual(saved_again.id, saved.id)
+        rows = candidateService.list_saved_jobs(self.db, self.candidate)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].job.title, self.job.title)
+
+        # Thử lưu tin không ở trạng thái APPROVED (HIDDEN) -> AppError(400)
+        hidden_job = Job(
+            company_id=self.company.id,
+            category_id=self.cat.id,
+            location_id=self.loc.id,
+            title="Tin ẩn",
+            description="Không hiển thị công khai",
+            deadline=date.today() + timedelta(days=10),
+            status="HIDDEN",
+        )
+        self.db.add(hidden_job)
+        self.db.commit()
+        with self.assertRaises(AppError) as ctx:
+            candidateService.save_job(self.db, self.candidate, hidden_job.id)
+        self.assertEqual(ctx.exception.status_code, 400)
+
+        # Bỏ lưu -> danh sách trống
+        candidateService.unsave_job(self.db, self.candidate, self.job.id)
+        self.assertEqual(candidateService.list_saved_job_ids(self.db, self.candidate), [])
+        self.assertEqual(candidateService.list_saved_jobs(self.db, self.candidate), [])
 
 
 if __name__ == "__main__":

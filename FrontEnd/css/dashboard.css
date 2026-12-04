@@ -6,6 +6,11 @@
 /* ==========================================================================
    BỐ CỤC CHÍNH BẢNG ĐIỀU KHIỂN
    ========================================================================== */
+.dashboard-navbar {
+  max-width: 100%;
+  padding: 0 28px;
+}
+
 .dashboard-wrapper {
   display: flex;
   min-height: calc(100vh - 68px);
@@ -113,7 +118,7 @@
    ========================================================================== */
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 20px;
   margin-bottom: 30px;
 }

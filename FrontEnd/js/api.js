@@ -391,3 +391,145 @@ function renderUserAvatar(el, fullName, avatarUrl) {
     el.textContent = initial;
   }
 }
+
+// Popup xác nhận / thông báo nhỏ gọn dùng chung toàn hệ thống
+function ensureAppConfirmModal() {
+  let overlay = document.getElementById("appConfirmModal");
+  if (!overlay) {
+    overlay = document.createElement("div");
+    overlay.id = "appConfirmModal";
+    overlay.className = "confirm-modal-overlay";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.innerHTML = `
+      <div class="confirm-modal-box">
+        <div class="confirm-modal-icon primary" id="appConfirmIcon">
+          <i class="fa-solid fa-circle-question"></i>
+        </div>
+        <h3 class="confirm-modal-title" id="appConfirmTitle">Xác nhận thao tác</h3>
+        <p class="confirm-modal-message" id="appConfirmMessage"></p>
+        <div class="confirm-modal-actions">
+          <button type="button" class="btn btn-secondary" id="appConfirmCancelBtn">Hủy</button>
+          <button type="button" class="btn btn-primary" id="appConfirmOkBtn">Xác nhận</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+  }
+  return overlay;
+}
+
+function showConfirmDialog({
+  title = "Xác nhận thao tác",
+  message = "",
+  confirmText = "Xác nhận",
+  cancelText = "Hủy",
+  variant = "primary",
+  icon = "fa-circle-question",
+} = {}) {
+  return new Promise((resolve) => {
+    const overlay = ensureAppConfirmModal();
+    const iconWrap = document.getElementById("appConfirmIcon");
+    const titleEl = document.getElementById("appConfirmTitle");
+    const msgEl = document.getElementById("appConfirmMessage");
+    const cancelBtn = document.getElementById("appConfirmCancelBtn");
+    const okBtn = document.getElementById("appConfirmOkBtn");
+
+    const allowedVariants = ["primary", "danger", "warning", "success"];
+    const v = allowedVariants.includes(variant) ? variant : "primary";
+
+    iconWrap.className = `confirm-modal-icon ${v}`;
+    iconWrap.innerHTML = `<i class="fa-solid ${escapeHtml(icon)}"></i>`;
+    titleEl.textContent = title;
+    msgEl.textContent = message;
+
+    cancelBtn.classList.remove("hidden");
+    cancelBtn.textContent = cancelText;
+    okBtn.className = `btn btn-${v}`;
+    okBtn.textContent = confirmText;
+
+    let settled = false;
+    const cleanup = (result) => {
+      if (settled) return;
+      settled = true;
+      overlay.classList.remove("show");
+      document.removeEventListener("keydown", onKeyDown);
+      overlay.removeEventListener("click", onOverlayClick);
+      cancelBtn.removeEventListener("click", onCancel);
+      okBtn.removeEventListener("click", onOk);
+      resolve(result);
+    };
+
+    const onCancel = () => cleanup(false);
+    const onOk = () => cleanup(true);
+    const onOverlayClick = (e) => {
+      if (e.target === overlay) cleanup(false);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") cleanup(false);
+    };
+
+    cancelBtn.addEventListener("click", onCancel);
+    okBtn.addEventListener("click", onOk);
+    overlay.addEventListener("click", onOverlayClick);
+    document.addEventListener("keydown", onKeyDown);
+
+    overlay.classList.add("show");
+    (v === "danger" ? cancelBtn : okBtn).focus();
+  });
+}
+
+function showAlertDialog({
+  title = "Thông báo",
+  message = "",
+  buttonText = "Đóng",
+  variant = "danger",
+  icon = "fa-circle-exclamation",
+} = {}) {
+  return new Promise((resolve) => {
+    const overlay = ensureAppConfirmModal();
+    const iconWrap = document.getElementById("appConfirmIcon");
+    const titleEl = document.getElementById("appConfirmTitle");
+    const msgEl = document.getElementById("appConfirmMessage");
+    const cancelBtn = document.getElementById("appConfirmCancelBtn");
+    const okBtn = document.getElementById("appConfirmOkBtn");
+
+    const allowedVariants = ["primary", "danger", "warning", "success"];
+    const v = allowedVariants.includes(variant) ? variant : "danger";
+
+    iconWrap.className = `confirm-modal-icon ${v}`;
+    iconWrap.innerHTML = `<i class="fa-solid ${escapeHtml(icon)}"></i>`;
+    titleEl.textContent = title;
+    msgEl.textContent = message;
+
+    cancelBtn.classList.add("hidden");
+    okBtn.className = `btn btn-${v}`;
+    okBtn.textContent = buttonText;
+
+    let settled = false;
+    const cleanup = () => {
+      if (settled) return;
+      settled = true;
+      overlay.classList.remove("show");
+      document.removeEventListener("keydown", onKeyDown);
+      overlay.removeEventListener("click", onOverlayClick);
+      okBtn.removeEventListener("click", onOk);
+      resolve();
+    };
+
+    const onOk = () => cleanup();
+    const onOverlayClick = (e) => {
+      if (e.target === overlay) cleanup();
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") cleanup();
+    };
+
+    okBtn.addEventListener("click", onOk);
+    overlay.addEventListener("click", onOverlayClick);
+    document.addEventListener("keydown", onKeyDown);
+
+    overlay.classList.add("show");
+    okBtn.focus();
+  });
+}

@@ -312,7 +312,7 @@ async function exportRecruiterReport(format) {
   try {
     await apiDownload(`/api/recruiter/reports/export?format=${format}`, `bao_cao_tuyen_dung.${ext}`);
   } catch (err) {
-    alert("Lỗi xuất báo cáo: " + err.message);
+    await showAlertDialog({ title: "Lỗi xuất báo cáo", message: err.message });
   }
 }
 
@@ -552,7 +552,7 @@ async function openRecruiterJobModal(jobId = null) {
   try {
     await ensureCatalogLoaded();
   } catch (err) {
-    alert("Không tải được danh mục ngành nghề / địa điểm: " + err.message);
+    await showAlertDialog({ title: "Lỗi tải danh mục", message: "Không tải được danh mục ngành nghề / địa điểm: " + err.message });
     return;
   }
 
@@ -752,13 +752,45 @@ async function openRecruiterJobModal(jobId = null) {
 }
 
 async function changeRecruiterJobStatus(jobId, newStatus) {
-  const labels = {
-    PENDING: "gửi lại tin này cho Admin duyệt",
-    HIDDEN: "tạm ẩn tin này khỏi trang tìm việc",
-    APPROVED: "đăng / hiển thị tin tuyển dụng này",
-    CLOSED: "đóng tin tuyển dụng này (không thể mở sửa lại)",
+  const configs = {
+    PENDING: {
+      title: "Gửi duyệt lại tin tuyển dụng",
+      message: "Bạn chắc chắn muốn gửi lại tin này cho Admin duyệt?",
+      confirmText: "Gửi duyệt",
+      variant: "primary",
+      icon: "fa-paper-plane",
+    },
+    HIDDEN: {
+      title: "Tạm ẩn tin tuyển dụng",
+      message: "Tin sẽ tạm thời không hiển thị trên trang Tìm việc. Bạn có thể bật hiển thị lại bất cứ lúc nào.",
+      confirmText: "Ẩn tin",
+      variant: "warning",
+      icon: "fa-eye-slash",
+    },
+    APPROVED: {
+      title: "Đăng / Hiển thị tin tuyển dụng",
+      message: "Bạn chắc chắn muốn đăng hiển thị tin tuyển dụng này?",
+      confirmText: "Xác nhận",
+      variant: "primary",
+      icon: "fa-eye",
+    },
+    CLOSED: {
+      title: "Đóng tin tuyển dụng",
+      message: "Sau khi đóng, tin tuyển dụng sẽ ngừng nhận hồ sơ và không thể mở sửa lại.",
+      confirmText: "Đóng tin",
+      variant: "danger",
+      icon: "fa-lock",
+    },
   };
-  if (!confirm(`Bạn chắc chắn muốn ${labels[newStatus] || newStatus}?`)) return;
+  const cfg = configs[newStatus] || {
+    title: "Thay đổi trạng thái",
+    message: `Bạn chắc chắn muốn chuyển sang trạng thái ${newStatus}?`,
+    confirmText: "Xác nhận",
+    variant: "primary",
+    icon: "fa-circle-question",
+  };
+  const ok = await showConfirmDialog(cfg);
+  if (!ok) return;
   try {
     const updatedJob = await api(`/api/recruiter/jobs/${jobId}/status`, {
       method: "PATCH",
@@ -781,17 +813,24 @@ async function changeRecruiterJobStatus(jobId, newStatus) {
     }
     switchTab("manage-jobs");
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
   }
 }
 
 async function deleteRecruiterJob(jobId) {
-  if (!confirm("Bạn chắc chắn muốn xóa vĩnh viễn tin tuyển dụng này?")) return;
+  const ok = await showConfirmDialog({
+    title: "Xác nhận xóa tin tuyển dụng",
+    message: "Bạn chắc chắn muốn xóa vĩnh viễn tin tuyển dụng này? Hành động này không thể hoàn tác.",
+    confirmText: "Xóa vĩnh viễn",
+    variant: "danger",
+    icon: "fa-trash",
+  });
+  if (!ok) return;
   try {
     await api(`/api/recruiter/jobs/${jobId}`, { method: "DELETE" });
     switchTab("manage-jobs");
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
   }
 }
 
@@ -801,7 +840,7 @@ async function openPositionsReqModal(jobId) {
   try {
     job = await api(`/api/recruiter/jobs/${jobId}`);
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
     return;
   }
 
@@ -920,20 +959,36 @@ async function openPositionsReqModal(jobId) {
 }
 
 async function deleteJobPosition(jobId, posId) {
+  const ok = await showConfirmDialog({
+    title: "Xóa vị trí tuyển dụng",
+    message: "Bạn có chắc chắn muốn xóa vị trí tuyển dụng này?",
+    confirmText: "Xóa",
+    variant: "danger",
+    icon: "fa-trash",
+  });
+  if (!ok) return;
   try {
     await api(`/api/recruiter/jobs/${jobId}/positions/${posId}`, { method: "DELETE" });
     await openPositionsReqModal(jobId);
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
   }
 }
 
 async function deleteJobRequirement(jobId, reqId) {
+  const ok = await showConfirmDialog({
+    title: "Xóa yêu cầu công việc",
+    message: "Bạn có chắc chắn muốn xóa yêu cầu công việc này?",
+    confirmText: "Xóa",
+    variant: "danger",
+    icon: "fa-trash",
+  });
+  if (!ok) return;
   try {
     await api(`/api/recruiter/jobs/${jobId}/requirements/${reqId}`, { method: "DELETE" });
     await openPositionsReqModal(jobId);
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
   }
 }
 
@@ -1056,7 +1111,7 @@ async function viewRecruiterApplicationCv(appId, cvName) {
       setTimeout(() => switchTab("candidate-apps"), 500);
     }
   } catch (err) {
-    alert("Không thể mở CV: " + err.message);
+    await showAlertDialog({ title: "Không thể mở CV", message: err.message });
   }
 }
 
@@ -1065,7 +1120,7 @@ async function openReviewApplicationModal(appId) {
   try {
     app = await api(`/api/recruiter/applications/${appId}`);
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
     return;
   }
 

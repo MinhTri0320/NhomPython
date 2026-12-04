@@ -345,6 +345,18 @@ CREATE TABLE application_status_history (
     CONSTRAINT fk_ash_by  FOREIGN KEY (changed_by)     REFERENCES users (id)        ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+CREATE TABLE saved_jobs (
+    id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    candidate_id BIGINT UNSIGNED NOT NULL,
+    job_id       BIGINT UNSIGNED NOT NULL,
+    created_at   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_saved_job_candidate (candidate_id, job_id),
+    KEY idx_saved_candidate_time (candidate_id, created_at),
+    CONSTRAINT fk_saved_candidate FOREIGN KEY (candidate_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_saved_job       FOREIGN KEY (job_id)       REFERENCES jobs  (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 -- =====================================================================
 -- EP7. THÔNG BÁO & CẢNH BÁO  (Story 36-39)
 -- =====================================================================

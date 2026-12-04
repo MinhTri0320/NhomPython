@@ -4,6 +4,58 @@
 
 let currentJobsPage = 1;
 const JOBS_PAGE_SIZE = 6;
+let savedJobIds = new Set();
+
+function canShowBookmarkButton() {
+  const user = getUser();
+  return !getToken() || !user || user.role === "CANDIDATE";
+}
+
+async function toggleSaveJobCard(jobId, btn) {
+  const user = getUser();
+  if (!getToken() || !user) {
+    const ok = await showConfirmDialog({
+      title: "Lưu việc làm",
+      message: "Bạn cần đăng nhập bằng tài khoản Ứng viên để lưu việc làm. Chuyển sang trang đăng nhập?",
+      confirmText: "Đăng nhập ngay",
+      variant: "primary",
+      icon: "fa-bookmark",
+    });
+    if (ok) window.location.href = "login.html";
+    return;
+  }
+  if (user.role !== "CANDIDATE") {
+    await showAlertDialog({
+      title: "Thông báo",
+      message: "Chỉ tài khoản Ứng viên mới có thể lưu tin tuyển dụng.",
+      variant: "warning",
+    });
+    return;
+  }
+
+  const id = Number(jobId);
+  const wasSaved = savedJobIds.has(id);
+  if (btn) btn.disabled = true;
+  try {
+    if (wasSaved) {
+      await api(`/api/candidate/saved-jobs/${id}`, { method: "DELETE" });
+      savedJobIds.delete(id);
+    } else {
+      await api(`/api/candidate/saved-jobs/${id}`, { method: "POST" });
+      savedJobIds.add(id);
+    }
+    if (btn) {
+      const nowSaved = savedJobIds.has(id);
+      btn.classList.toggle("saved", nowSaved);
+      btn.title = nowSaved ? "Bỏ lưu tin này" : "Lưu việc làm";
+      btn.innerHTML = `<i class="${nowSaved ? "fa-solid" : "fa-regular"} fa-bookmark"></i> ${nowSaved ? "Đã lưu" : "Lưu"}`;
+    }
+  } catch (err) {
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 
 document.addEventListener("DOMContentLoaded", async () => {
   const form = document.getElementById("searchJobsForm");
@@ -19,12 +71,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (urlParams.get("keyword")) keywordInput.value = urlParams.get("keyword");
   if (urlParams.get("page")) currentJobsPage = Math.max(1, Number(urlParams.get("page")) || 1);
 
-  // Nạp danh mục ngành nghề & địa điểm từ CSDL
+  // Nạp danh mục ngành nghề, địa điểm & việc làm đã lưu từ CSDL
   try {
-    const [cats, locs] = await Promise.all([
+    const tasks = [
       api("/api/catalog/categories"),
       api("/api/catalog/locations"),
-    ]);
+    ];
+    const currentUser = getUser();
+    if (getToken() && currentUser && currentUser.role === "CANDIDATE") {
+      tasks.push(api("/api/candidate/saved-jobs/ids").catch(() => []));
+    }
+    const [cats, locs, savedIds] = await Promise.all(tasks);
+    if (Array.isArray(savedIds)) {
+      savedJobIds = new Set(savedIds.map((id) => Number(id)));
+    }
     cats.forEach((c) => {
       const opt = document.createElement("option");
       opt.value = c.id;
@@ -99,6 +159,12 @@ document.addEventListener("DOMContentLoaded", async () => {
           ? `<img src="${resolveMediaUrl(job.company_logo_url)}" alt="" style="width:100%; height:100%; object-fit:cover; border-radius:var(--radius-sm);">`
           : escapeHtml((job.company_name || "C").charAt(0).toUpperCase());
         const posTags = (job.positions || []).map((p) => p.title);
+        const isSaved = savedJobIds.has(Number(job.id));
+        const saveBtnHtml = canShowBookmarkButton()
+          ? `<button type="button" class="btn btn-sm btn-bookmark ${isSaved ? "saved" : ""}" data-save-job-id="${job.id}" title="${isSaved ? "Bỏ lưu tin này" : "Lưu việc làm"}">
+               <i class="${isSaved ? "fa-solid" : "fa-regular"} fa-bookmark"></i> ${isSaved ? "Đã lưu" : "Lưu"}
+             </button>`
+          : "";
         return `
           <div class="job-card" style="margin-bottom: 16px;">
             <div class="job-card-header">
@@ -109,7 +175,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                 </div>
                 <div class="job-company">${escapeHtml(job.company_name)}</div>
               </div>
-              <div>
+              <div class="d-flex align-center gap-2" style="flex-shrink: 0;">
+                ${saveBtnHtml}
                 <a href="job-detail.html?id=${job.id}" class="btn btn-primary btn-sm">Xem & Ứng tuyển</a>
               </div>
             </div>
@@ -129,6 +196,12 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
         `;
       }).join("");
+
+      container.querySelectorAll("[data-save-job-id]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          toggleSaveJobCard(btn.getAttribute("data-save-job-id"), btn);
+        });
+      });
 
       renderPagination(res.page, totalPages);
     } catch (err) {

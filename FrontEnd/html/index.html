@@ -37,59 +37,155 @@
 
     <!-- HERO SECTION TÌM KIẾM VIỆC LÀM -->
     <section class="hero">
+      <div class="hero-bg-grid" aria-hidden="true"></div>
       <div class="container">
-        <div class="hero-content">
-          <h1 class="hero-title">
-            Tìm Việc Làm Phù Hợp, Phát Triển Sự Nghiệp Của Bạn
-          </h1>
-          <p class="hero-subtitle">
-            Kết nối hơn 1.000+ cơ hội việc làm chất lượng cao từ các nhà tuyển
-            dụng hàng đầu toàn quốc
-          </p>
+        <div class="hero-grid">
+          <div class="hero-left">
+            <div class="hero-pill">
+              <i class="fa-solid fa-sparkles"></i>
+              <span>Nền tảng kết nối việc làm &amp; nhân tài</span>
+            </div>
+            <h1 class="hero-title">
+              Tìm Việc Làm Phù Hợp,<br />
+              <span class="hero-highlight">Phát Triển Sự Nghiệp</span> Của Bạn
+            </h1>
+            <p class="hero-subtitle">
+              Kết nối hơn 1.000+ cơ hội việc làm chất lượng cao từ các nhà
+              tuyển dụng hàng đầu toàn quốc
+            </p>
 
-          <!-- Khung tìm kiếm việc làm nhanh -->
-          <form class="search-box" action="jobs.html" method="GET">
-            <div class="search-field">
-              <i class="fa-solid fa-magnifying-glass"></i>
-              <input
-                type="text"
-                name="keyword"
-                placeholder="Vị trí, kỹ năng hoặc công ty..."
-                autocomplete="off"
-              />
-            </div>
-            <div class="search-field">
-              <i class="fa-solid fa-layer-group"></i>
-              <select name="category_id" id="homeCategorySelect">
-                <option value="">Tất cả ngành nghề</option>
-              </select>
-            </div>
-            <div class="search-field">
-              <i class="fa-solid fa-location-dot"></i>
-              <select name="location_id" id="homeLocationSelect">
-                <option value="">Tất cả địa điểm</option>
-              </select>
-            </div>
-            <button type="submit" class="btn btn-primary btn-lg">
-              <i class="fa-solid fa-magnifying-glass"></i> Tìm việc
-            </button>
-          </form>
+            <!-- Khung tìm kiếm việc làm nhanh -->
+            <form class="search-box" action="jobs.html" method="GET">
+              <div class="search-field">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input
+                  type="text"
+                  name="keyword"
+                  placeholder="Vị trí, kỹ năng hoặc công ty..."
+                  autocomplete="off"
+                />
+              </div>
+              <div class="search-field">
+                <i class="fa-solid fa-layer-group"></i>
+                <select name="category_id" id="homeCategorySelect">
+                  <option value="">Tất cả ngành nghề</option>
+                </select>
+              </div>
+              <div class="search-field">
+                <i class="fa-solid fa-location-dot"></i>
+                <select name="location_id" id="homeLocationSelect">
+                  <option value="">Tất cả địa điểm</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-primary btn-lg">
+                <i class="fa-solid fa-magnifying-glass"></i> Tìm việc
+              </button>
+            </form>
 
-          <!-- Thống kê nổi bật -->
-          <div class="hero-stats">
-            <div class="hero-stat-item">
+            <div class="hero-quick-tags">
+              <span class="hero-quick-label">Phổ biến:</span>
+              <a href="jobs.html?keyword=Python" class="hero-quick-tag">Python</a>
+              <a href="jobs.html?keyword=Frontend" class="hero-quick-tag">Frontend</a>
+              <a href="jobs.html?keyword=Marketing" class="hero-quick-tag">Marketing</a>
+              <a href="jobs.html?keyword=K%E1%BA%BF%20to%C3%A1n" class="hero-quick-tag">Kế toán</a>
+              <a href="jobs.html?keyword=Thi%E1%BA%BFt%20k%E1%BA%BF" class="hero-quick-tag">Thiết kế</a>
+              <a href="jobs.html?location_id=9" class="hero-quick-tag">Remote</a>
+            </div>
+          </div>
+
+          <div class="hero-visual" aria-hidden="true">
+            <div class="hero-float-badge top">
+              <span class="hero-float-icon green"><i class="fa-solid fa-circle-check"></i></span>
+              <div>
+                <div class="hero-float-title">Hồ sơ phù hợp 95%</div>
+                <div class="hero-float-sub">Gợi ý đúng vị trí mơ ước</div>
+              </div>
+            </div>
+
+            <div class="hero-showcase-card">
+              <div class="hero-showcase-header">
+                <div class="hero-showcase-dots">
+                  <span></span><span></span><span></span>
+                </div>
+                <span class="hero-showcase-tag">
+                  <i class="fa-solid fa-bolt"></i> Việc làm nổi bật
+                </span>
+              </div>
+
+              <div class="hero-showcase-list">
+                <div class="hero-showcase-item">
+                  <div class="hero-showcase-logo"><i class="fa-solid fa-code"></i></div>
+                  <div class="hero-showcase-info">
+                    <div class="hero-showcase-job">Kỹ sư Frontend React / TS</div>
+                    <div class="hero-showcase-meta">NovaTech &bull; TP. HCM</div>
+                  </div>
+                  <span class="hero-showcase-salary">18-30tr</span>
+                </div>
+                <div class="hero-showcase-item">
+                  <div class="hero-showcase-logo purple"><i class="fa-solid fa-bullhorn"></i></div>
+                  <div class="hero-showcase-info">
+                    <div class="hero-showcase-job">Digital Marketing Lead</div>
+                    <div class="hero-showcase-meta">Pixel Media &bull; Hà Nội</div>
+                  </div>
+                  <span class="hero-showcase-salary">15-24tr</span>
+                </div>
+                <div class="hero-showcase-item">
+                  <div class="hero-showcase-logo teal"><i class="fa-solid fa-chart-line"></i></div>
+                  <div class="hero-showcase-info">
+                    <div class="hero-showcase-job">Kinh doanh B2B Executive</div>
+                    <div class="hero-showcase-meta">Minh Phát &bull; Đà Nẵng</div>
+                  </div>
+                  <span class="hero-showcase-salary">12-25tr</span>
+                </div>
+              </div>
+
+              <div class="hero-showcase-progress">
+                <div class="hero-showcase-progress-top">
+                  <span>Mức độ khớp hồ sơ &amp; kỹ năng</span>
+                  <strong>95%</strong>
+                </div>
+                <div class="hero-showcase-bar">
+                  <div class="hero-showcase-bar-fill"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="hero-float-badge bottom">
+              <span class="hero-float-icon blue"><i class="fa-solid fa-paper-plane"></i></span>
+              <div>
+                <div class="hero-float-title">Ứng tuyển nhanh 1 chạm</div>
+                <div class="hero-float-sub">Theo dõi trạng thái trực tuyến</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Thống kê nổi bật -->
+        <div class="hero-stats">
+          <div class="hero-stat-item">
+            <div class="hero-stat-icon"><i class="fa-solid fa-briefcase"></i></div>
+            <div>
               <span class="hero-stat-number">1.250+</span>
               <span class="hero-stat-label">Việc làm đang tuyển</span>
             </div>
-            <div class="hero-stat-item">
+          </div>
+          <div class="hero-stat-item">
+            <div class="hero-stat-icon"><i class="fa-solid fa-building"></i></div>
+            <div>
               <span class="hero-stat-number">320+</span>
               <span class="hero-stat-label">Doanh nghiệp uy tín</span>
             </div>
-            <div class="hero-stat-item">
+          </div>
+          <div class="hero-stat-item">
+            <div class="hero-stat-icon"><i class="fa-solid fa-user-check"></i></div>
+            <div>
               <span class="hero-stat-number">8.500+</span>
               <span class="hero-stat-label">Hồ sơ ứng viên</span>
             </div>
-            <div class="hero-stat-item">
+          </div>
+          <div class="hero-stat-item">
+            <div class="hero-stat-icon"><i class="fa-solid fa-heart"></i></div>
+            <div>
               <span class="hero-stat-number">98%</span>
               <span class="hero-stat-label">Tỷ lệ hài lòng</span>
             </div>
@@ -511,8 +607,65 @@
         if (!grid) return;
         grid.innerHTML = `<div class="card text-center" style="grid-column: 1 / -1;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải việc làm mới nhất...</div>`;
 
+        const currentUser = getUser();
+        const canBookmarkHome = !getToken() || !currentUser || currentUser.role === "CANDIDATE";
+        let homeSavedJobIds = new Set();
+
+        window.toggleHomeSaveJob = async function (jobId, btn) {
+          const u = getUser();
+          if (!getToken() || !u) {
+            const ok = await showConfirmDialog({
+              title: "Lưu việc làm",
+              message: "Bạn cần đăng nhập bằng tài khoản Ứng viên để lưu việc làm. Chuyển sang trang đăng nhập?",
+              confirmText: "Đăng nhập ngay",
+              variant: "primary",
+              icon: "fa-bookmark",
+            });
+            if (ok) window.location.href = "login.html";
+            return;
+          }
+          if (u.role !== "CANDIDATE") {
+            await showAlertDialog({
+              title: "Thông báo",
+              message: "Chỉ tài khoản Ứng viên mới có thể lưu tin tuyển dụng.",
+              variant: "warning",
+            });
+            return;
+          }
+
+          const id = Number(jobId);
+          const wasSaved = homeSavedJobIds.has(id);
+          if (btn) btn.disabled = true;
+          try {
+            if (wasSaved) {
+              await api(`/api/candidate/saved-jobs/${id}`, { method: "DELETE" });
+              homeSavedJobIds.delete(id);
+            } else {
+              await api(`/api/candidate/saved-jobs/${id}`, { method: "POST" });
+              homeSavedJobIds.add(id);
+            }
+            if (btn) {
+              const nowSaved = homeSavedJobIds.has(id);
+              btn.classList.toggle("saved", nowSaved);
+              btn.title = nowSaved ? "Bỏ lưu tin này" : "Lưu việc làm";
+              btn.innerHTML = `<i class="${nowSaved ? "fa-solid" : "fa-regular"} fa-bookmark"></i>`;
+            }
+          } catch (err) {
+            await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
+          } finally {
+            if (btn) btn.disabled = false;
+          }
+        };
+
         try {
-          const res = await api("/api/jobs?page=1&page_size=6");
+          const reqs = [api("/api/jobs?page=1&page_size=6")];
+          if (getToken() && currentUser && currentUser.role === "CANDIDATE") {
+            reqs.push(api("/api/candidate/saved-jobs/ids").catch(() => []));
+          }
+          const [res, savedIds] = await Promise.all(reqs);
+          if (Array.isArray(savedIds)) {
+            homeSavedJobIds = new Set(savedIds.map((id) => Number(id)));
+          }
           const jobs = res.items || [];
           if (jobs.length === 0) {
             grid.innerHTML = `
@@ -534,6 +687,10 @@
                 ? `<img src="${resolveMediaUrl(job.company_logo_url)}" alt="" style="width:100%; height:100%; object-fit:cover; border-radius:var(--radius-sm);">`
                 : escapeHtml((job.company_name || "C").charAt(0).toUpperCase());
               const tags = (job.positions || []).map((p) => p.title);
+              const isSaved = homeSavedJobIds.has(Number(job.id));
+              const saveHomeBtnHtml = canBookmarkHome
+                ? `<button type="button" class="btn btn-sm btn-bookmark ${isSaved ? "saved" : ""}" onclick="toggleHomeSaveJob(${job.id}, this)" title="${isSaved ? "Bỏ lưu tin này" : "Lưu việc làm"}"><i class="${isSaved ? "fa-solid" : "fa-regular"} fa-bookmark"></i></button>`
+                : "";
               return `
             <div class="job-card">
               <div class="job-card-header">
@@ -557,7 +714,10 @@
               </div>
               <div class="job-card-footer">
                 <span><i class="fa-regular fa-clock"></i> Hạn: ${formatDate(job.deadline)}</span>
-                <a href="job-detail.html?id=${job.id}" class="btn btn-primary btn-sm">Xem chi tiết</a>
+                <div class="d-flex align-center gap-2">
+                  ${saveHomeBtnHtml}
+                  <a href="job-detail.html?id=${job.id}" class="btn btn-primary btn-sm">Xem chi tiết</a>
+                </div>
               </div>
             </div>
           `;

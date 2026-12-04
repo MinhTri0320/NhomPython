@@ -15,6 +15,7 @@ from schemas.candidate import (
     SkillIn,
     SkillOut,
 )
+from schemas.job import SavedJobOut
 from services import candidateService
 
 
@@ -84,3 +85,20 @@ def set_default_cv(db: Session, user: User, cv_id: int) -> CandidateCVOut:
 def delete_cv(db: Session, user: User, cv_id: int) -> MessageOut:
     candidateService.delete_cv(db, user, cv_id)
     return MessageOut(message="Đã xóa CV")
+
+
+def list_saved_jobs(db: Session, user: User) -> list[SavedJobOut]:
+    return [SavedJobOut.from_saved(row) for row in candidateService.list_saved_jobs(db, user)]
+
+
+def list_saved_job_ids(db: Session, user: User) -> list[int]:
+    return candidateService.list_saved_job_ids(db, user)
+
+
+def save_job(db: Session, user: User, job_id: int) -> SavedJobOut:
+    return SavedJobOut.from_saved(candidateService.save_job(db, user, job_id))
+
+
+def unsave_job(db: Session, user: User, job_id: int) -> MessageOut:
+    candidateService.unsave_job(db, user, job_id)
+    return MessageOut(message="Đã bỏ lưu tin tuyển dụng")

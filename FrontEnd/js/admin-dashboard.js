@@ -647,7 +647,7 @@ async function exportAdminReport(format) {
   try {
     await apiDownload(`/api/admin/reports/export?format=${format}`, `bao_cao_he_thong_admin.${ext}`);
   } catch (err) {
-    alert("Lỗi xuất báo cáo: " + err.message);
+    await showAlertDialog({ title: "Lỗi xuất báo cáo", message: err.message });
   }
 }
 
@@ -674,7 +674,7 @@ async function openUserDetailModal(userId) {
       `
     );
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
   }
 }
 
@@ -781,13 +781,20 @@ async function submitCatalogModal(kind, id) {
 async function deleteCatalogItem(kind, id) {
   const item = adminCatalogCache.find((c) => c.id === id);
   const name = item ? item.name : "#" + id;
-  if (!confirm(`Bạn có chắc chắn muốn xóa '${name}' không?`)) return;
+  const ok = await showConfirmDialog({
+    title: "Xác nhận xóa danh mục",
+    message: `Bạn có chắc chắn muốn xóa '${name}' không?`,
+    confirmText: "Xóa",
+    variant: "danger",
+    icon: "fa-trash",
+  });
+  if (!ok) return;
   const base = kind === "categories" ? "/api/admin/categories" : "/api/admin/locations";
   try {
     await api(`${base}/${id}`, { method: "DELETE" });
     switchTab("manage-catalog");
   } catch (err) {
-    alert("Lỗi: " + err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
   }
 }
 
@@ -868,7 +875,7 @@ async function openModerateJobModal(jobId) {
   try {
     job = await api(`/api/admin/jobs/${jobId}`);
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
     return;
   }
 
@@ -977,12 +984,38 @@ async function openModerateJobModal(jobId) {
 async function adminChangeJobStatus(jobId, newStatus, fromModal = false) {
   const reasonEl = fromModal ? document.getElementById("moderateReason") : null;
   const reason = reasonEl ? reasonEl.value.trim() || null : null;
-  const labels = {
-    HIDDEN: "tạm ẩn tin tuyển dụng này",
-    APPROVED: "hiển thị lại tin tuyển dụng này",
-    CLOSED: "đóng tin tuyển dụng này",
+  const configs = {
+    HIDDEN: {
+      title: "Tạm ẩn tin tuyển dụng",
+      message: `Bạn chắc chắn muốn tạm ẩn tin tuyển dụng #${jobId} khỏi trang công khai?`,
+      confirmText: "Ẩn tin",
+      variant: "warning",
+      icon: "fa-eye-slash",
+    },
+    APPROVED: {
+      title: "Hiển thị lại tin tuyển dụng",
+      message: `Bạn chắc chắn muốn hiển thị lại tin tuyển dụng #${jobId}?`,
+      confirmText: "Hiển thị lại",
+      variant: "primary",
+      icon: "fa-eye",
+    },
+    CLOSED: {
+      title: "Đóng tin tuyển dụng",
+      message: `Bạn chắc chắn muốn đóng tin tuyển dụng #${jobId}?`,
+      confirmText: "Đóng tin",
+      variant: "danger",
+      icon: "fa-lock",
+    },
   };
-  if (!confirm(`Bạn chắc chắn muốn ${labels[newStatus] || newStatus}?`)) return;
+  const cfg = configs[newStatus] || {
+    title: "Thay đổi trạng thái tin",
+    message: `Bạn chắc chắn muốn chuyển tin #${jobId} sang trạng thái ${newStatus}?`,
+    confirmText: "Xác nhận",
+    variant: "primary",
+    icon: "fa-circle-question",
+  };
+  const ok = await showConfirmDialog(cfg);
+  if (!ok) return;
   try {
     await api(`/api/admin/jobs/${jobId}/status`, {
       method: "PATCH",
@@ -994,13 +1027,20 @@ async function adminChangeJobStatus(jobId, newStatus, fromModal = false) {
     if (fromModal) {
       showMessage(document.getElementById("modMsg"), err.message, false);
     } else {
-      alert("Lỗi: " + err.message);
+      await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
     }
   }
 }
 
 async function adminDeleteJob(jobId, fromModal = false) {
-  if (!confirm("Bạn có chắc chắn muốn XÓA VĨNH VIỄN tin tuyển dụng #" + jobId + " không?")) return;
+  const ok = await showConfirmDialog({
+    title: "Xóa vĩnh viễn tin tuyển dụng",
+    message: `Bạn có chắc chắn muốn XÓA VĨNH VIỄN tin tuyển dụng #${jobId} không? Hành động này không thể hoàn tác.`,
+    confirmText: "Xóa vĩnh viễn",
+    variant: "danger",
+    icon: "fa-trash",
+  });
+  if (!ok) return;
   try {
     await api(`/api/admin/jobs/${jobId}`, { method: "DELETE" });
     if (fromModal) closeAppModal();
@@ -1009,7 +1049,7 @@ async function adminDeleteJob(jobId, fromModal = false) {
     if (fromModal) {
       showMessage(document.getElementById("modMsg"), err.message, false);
     } else {
-      alert("Lỗi: " + err.message);
+      await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
     }
   }
 }
@@ -1038,11 +1078,18 @@ async function submitJobModeration(jobId, decision) {
 }
 
 async function toggleUserStatus(userId) {
-  if (!confirm("Bạn có chắc chắn muốn thay đổi trạng thái tài khoản #" + userId + " không?")) return;
+  const ok = await showConfirmDialog({
+    title: "Thay đổi trạng thái tài khoản",
+    message: `Bạn có chắc chắn muốn khóa / mở khóa tài khoản #${userId} không?`,
+    confirmText: "Xác nhận",
+    variant: "warning",
+    icon: "fa-user-lock",
+  });
+  if (!ok) return;
   try {
     await api("/api/admin/users/" + userId + "/status", { method: "PATCH" });
     switchTab("manage-users");
   } catch (err) {
-    alert("Lỗi: " + err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
   }
 }

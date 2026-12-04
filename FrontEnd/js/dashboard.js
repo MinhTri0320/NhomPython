@@ -131,7 +131,16 @@ function switchTab(tabId) {
   }
 }
 
-document.getElementById("logoutBtn")?.addEventListener("click", logout);
+document.getElementById("logoutBtn")?.addEventListener("click", async () => {
+  const ok = await showConfirmDialog({
+    title: "Đăng xuất",
+    message: "Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?",
+    confirmText: "Đăng xuất",
+    variant: "warning",
+    icon: "fa-arrow-right-from-bracket",
+  });
+  if (ok) await logout();
+});
 
 // Đóng modal khi click ra nền mờ
 document.getElementById("appModal")?.addEventListener("click", (e) => {

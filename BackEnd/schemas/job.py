@@ -284,6 +284,22 @@ class JobOut(BaseModel):
         )
 
 
+class SavedJobOut(BaseModel):
+    id: int
+    job_id: int
+    saved_at: datetime | None = None
+    job: JobOut
+
+    @classmethod
+    def from_saved(cls, row) -> "SavedJobOut":
+        return cls(
+            id=row.id,
+            job_id=row.job_id,
+            saved_at=row.created_at,
+            job=JobOut.from_job(row.job),
+        )
+
+
 class PaginatedJobsOut(BaseModel):
     items: list[JobOut]
     total: int

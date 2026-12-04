@@ -122,6 +122,7 @@
   <script>
     let currentJob = null;
     let existingApp = null;
+    let isCurrentJobSaved = false;
 
     document.addEventListener("DOMContentLoaded", async () => {
       await loadJobDetail();
@@ -151,11 +152,15 @@
       }
 
       const user = getUser();
+      isCurrentJobSaved = false;
       if (user && getToken() && user.role === "CANDIDATE") {
-        try {
-          existingApp = await api(`/api/candidate/applications/by-job/${currentJob.id}`);
-        } catch (e) {
-          existingApp = null;
+        const [appRes, savedIdsRes] = await Promise.all([
+          api(`/api/candidate/applications/by-job/${currentJob.id}`).catch(() => null),
+          api("/api/candidate/saved-jobs/ids").catch(() => []),
+        ]);
+        existingApp = appRes;
+        if (Array.isArray(savedIdsRes)) {
+          isCurrentJobSaved = savedIdsRes.map(Number).includes(Number(currentJob.id));
         }
       }
 
@@ -183,6 +188,13 @@
              <i class="fa-solid fa-paper-plane"></i> ${existingApp && existingApp.status === 'WITHDRAWN' ? 'Nộp lại hồ sơ' : 'Ứng tuyển ngay'}
            </button>`;
 
+      const canBookmark = !user || !getToken() || user.role === "CANDIDATE";
+      const saveDetailBtnHtml = canBookmark
+        ? `<button type="button" id="saveJobDetailBtn" class="btn btn-sm btn-bookmark ${isCurrentJobSaved ? 'saved' : ''}" onclick="toggleSaveCurrentJob()" title="${isCurrentJobSaved ? 'Bỏ lưu tin này' : 'Lưu việc làm'}">
+             <i class="${isCurrentJobSaved ? 'fa-solid' : 'fa-regular'} fa-bookmark"></i> ${isCurrentJobSaved ? 'Đã lưu' : 'Lưu tin'}
+           </button>`
+        : "";
+
       wrapper.innerHTML = `
         <div class="card" style="padding: 30px; margin-bottom: 24px;">
           <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap;">
@@ -195,6 +207,7 @@
             </div>
             <div class="d-flex align-center gap-2" style="flex-wrap: wrap;">
               ${applyActionHtml}
+              ${saveDetailBtnHtml}
               <button type="button" class="btn btn-secondary btn-sm" onclick="reportCurrentJob()" title="Báo cáo tin tuyển dụng vi phạm">
                 <i class="fa-regular fa-flag" style="color: var(--danger);"></i> Báo cáo vi phạm
               </button>
@@ -274,6 +287,51 @@
           </div>
         </div>
       `;
+    }
+
+    async function toggleSaveCurrentJob() {
+      if (!currentJob) return;
+      const user = getUser();
+      if (!getToken() || !user) {
+        const ok = await showConfirmDialog({
+          title: "Lưu việc làm",
+          message: "Bạn cần đăng nhập bằng tài khoản Ứng viên để lưu việc làm. Chuyển sang trang đăng nhập?",
+          confirmText: "Đăng nhập ngay",
+          variant: "primary",
+          icon: "fa-bookmark",
+        });
+        if (ok) window.location.href = "login.html";
+        return;
+      }
+      if (user.role !== "CANDIDATE") {
+        await showAlertDialog({
+          title: "Thông báo",
+          message: "Chỉ tài khoản Ứng viên mới có thể lưu tin tuyển dụng.",
+          variant: "warning",
+        });
+        return;
+      }
+
+      const btn = document.getElementById("saveJobDetailBtn");
+      if (btn) btn.disabled = true;
+      try {
+        if (isCurrentJobSaved) {
+          await api(`/api/candidate/saved-jobs/${currentJob.id}`, { method: "DELETE" });
+          isCurrentJobSaved = false;
+        } else {
+          await api(`/api/candidate/saved-jobs/${currentJob.id}`, { method: "POST" });
+          isCurrentJobSaved = true;
+        }
+        if (btn) {
+          btn.classList.toggle("saved", isCurrentJobSaved);
+          btn.title = isCurrentJobSaved ? "Bỏ lưu tin này" : "Lưu việc làm";
+          btn.innerHTML = `<i class="${isCurrentJobSaved ? "fa-solid" : "fa-regular"} fa-bookmark"></i> ${isCurrentJobSaved ? "Đã lưu" : "Lưu tin"}`;
+        }
+      } catch (err) {
+        await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     async function openApplyModal() {

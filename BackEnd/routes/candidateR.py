@@ -20,6 +20,7 @@ from schemas.candidate import (
     SkillIn,
     SkillOut,
 )
+from schemas.job import SavedJobOut
 from services import candidateService
 
 router = APIRouter(prefix="/api/candidate", tags=["Ứng viên (Hồ sơ & CV)"])
@@ -184,3 +185,38 @@ def download_cv(
 ):
     cv, abs_path = candidateService.get_cv_file(db, user, cv_id)
     return FileResponse(path=str(abs_path), media_type=cv.mime_type, filename=cv.name)
+
+
+# --- Việc làm đã lưu ---
+@router.get("/saved-jobs", response_model=list[SavedJobOut])
+def list_saved_jobs(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(CANDIDATE)),
+):
+    return candidateC.list_saved_jobs(db, user)
+
+
+@router.get("/saved-jobs/ids", response_model=list[int])
+def list_saved_job_ids(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(CANDIDATE)),
+):
+    return candidateC.list_saved_job_ids(db, user)
+
+
+@router.post("/saved-jobs/{job_id}", response_model=SavedJobOut, status_code=201)
+def save_job(
+    job_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(CANDIDATE)),
+):
+    return candidateC.save_job(db, user, job_id)
+
+
+@router.delete("/saved-jobs/{job_id}", response_model=MessageOut)
+def unsave_job(
+    job_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(CANDIDATE)),
+):
+    return candidateC.unsave_job(db, user, job_id)

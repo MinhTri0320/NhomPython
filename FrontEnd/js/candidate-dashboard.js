@@ -46,16 +46,20 @@ async function renderCandidateViews(tabId, container, title, subtitle, actions) 
 
   if (tabId === "saved-jobs") {
     title.textContent = "Việc làm đã lưu";
-    subtitle.textContent = "Khám phá danh sách việc làm đã duyệt để ứng tuyển";
+    subtitle.textContent = "Quản lý danh sách việc làm bạn đã đánh dấu để tiện xem và ứng tuyển sau";
     actions.innerHTML = `<a href="jobs.html" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Khám phá việc làm</a>`;
-    container.innerHTML = `
-      <div class="empty-state">
-        <i class="fa-regular fa-bookmark" style="font-size: 2.2rem; color: var(--warning); margin-bottom: 10px;"></i>
-        <h3>Danh sách việc làm đã lưu đang trống</h3>
-        <p style="margin: 8px 0 16px;">Bạn có thể tìm kiếm và nộp hồ sơ trực tiếp tại trang danh sách việc làm.</p>
-        <a href="jobs.html" class="btn btn-primary btn-sm">Tìm việc làm phù hợp</a>
-      </div>
-    `;
+
+    container.innerHTML = `<div class="card text-center" style="padding: 36px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách việc làm đã lưu...</div>`;
+
+    let savedItems = [];
+    try {
+      savedItems = await api("/api/candidate/saved-jobs");
+    } catch (err) {
+      container.innerHTML = `<div class="msg error" style="display:flex;">Không tải được việc làm đã lưu: ${escapeHtml(err.message)}</div>`;
+      return;
+    }
+
+    renderCandidateSavedJobsList(container, savedItems);
     return;
   }
 
@@ -257,7 +261,7 @@ async function openCandidateAppHistoryModal(appId) {
   try {
     app = await api(`/api/candidate/applications/${appId}`);
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
     return;
   }
 
@@ -315,13 +319,105 @@ async function openCandidateAppHistoryModal(appId) {
   );
 }
 
+async function unsaveCandidateJob(jobId) {
+  const ok = await showConfirmDialog({
+    title: "Bỏ lưu việc làm",
+    message: "Bạn có chắc chắn muốn xóa việc làm này khỏi danh sách đã lưu?",
+    confirmText: "Bỏ lưu",
+    variant: "warning",
+    icon: "fa-bookmark",
+  });
+  if (!ok) return;
+  try {
+    await api(`/api/candidate/saved-jobs/${jobId}`, { method: "DELETE" });
+    switchTab("saved-jobs");
+  } catch (err) {
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
+  }
+}
+
+function renderCandidateSavedJobsList(container, savedItems) {
+  if (!savedItems || savedItems.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <i class="fa-regular fa-bookmark" style="font-size: 2.2rem; color: var(--warning); margin-bottom: 10px;"></i>
+        <h3>Danh sách việc làm đã lưu đang trống</h3>
+        <p style="margin: 8px 0 16px;">Hãy bấm nút <strong>Lưu</strong> ở trang danh sách việc làm hoặc chi tiết công việc để lưu lại những tin bạn quan tâm.</p>
+        <a href="jobs.html" class="btn btn-primary btn-sm">Tìm việc làm phù hợp</a>
+      </div>
+    `;
+    return;
+  }
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  container.innerHTML = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-bookmark" style="color: var(--warning);"></i> Việc làm đã lưu (${savedItems.length})</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 14px;">
+        ${savedItems.map((item) => {
+          const j = item.job || {};
+          const logoHtml = j.company_logo_url
+            ? `<img src="${resolveMediaUrl(j.company_logo_url)}" alt="" style="width:100%; height:100%; object-fit:cover; border-radius:var(--radius-sm);">`
+            : escapeHtml((j.company_name || "C").charAt(0).toUpperCase());
+          const isExpired = j.deadline && j.deadline < todayStr;
+          const isUnavailable = j.status !== "APPROVED" || isExpired;
+          const unavailableReason = j.status !== "APPROVED"
+            ? "Tin hiện không còn hiển thị công khai"
+            : (isExpired ? "Tin đã hết hạn nộp hồ sơ" : "");
+
+          return `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; padding:16px; border:1px solid var(--border); border-radius:var(--radius-md); background:#ffffff;">
+              <div style="display:flex; gap:14px; align-items:flex-start; flex:1; min-width:260px;">
+                <div class="company-logo">${logoHtml}</div>
+                <div style="min-width:0;">
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <a href="job-detail.html?id=${j.id}" style="font-weight:700; font-size:1.02rem; color:var(--text-main);">${escapeHtml(j.title)}</a>
+                    ${isUnavailable ? `<span class="badge badge-warning">${escapeHtml(unavailableReason)}</span>` : ""}
+                  </div>
+                  <div style="font-size:0.88rem; color:var(--text-muted); margin-top:2px;">${escapeHtml(j.company_name)}</div>
+                  <div class="job-details" style="margin-top:8px; margin-bottom:0;">
+                    <span class="job-detail-item"><i class="fa-solid fa-location-dot"></i> ${escapeHtml(j.location_name)}</span>
+                    <span class="job-detail-item job-salary"><i class="fa-solid fa-money-bill-wave"></i> ${formatSalaryRange(j.salary_min, j.salary_max)}</span>
+                    <span class="job-detail-item"><i class="fa-solid fa-briefcase"></i> ${JOB_TYPE_NAMES[j.job_type] || j.job_type}</span>
+                    <span class="job-detail-item"><i class="fa-regular fa-clock"></i> Hạn: ${formatDate(j.deadline)}</span>
+                    <span class="job-detail-item"><i class="fa-regular fa-bookmark"></i> Đã lưu: ${formatDate(item.saved_at)}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="d-flex align-center gap-2" style="flex-shrink:0;">
+                ${!isUnavailable ? `
+                  <a href="job-detail.html?id=${j.id}" class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-paper-plane"></i> Xem & Ứng tuyển
+                  </a>
+                ` : ""}
+                <button type="button" class="btn btn-secondary btn-sm" onclick="unsaveCandidateJob(${j.id})" title="Bỏ lưu tin này">
+                  <i class="fa-solid fa-trash" style="color:var(--danger);"></i> Bỏ lưu
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    </div>
+  `;
+}
+
 async function withdrawCandidateApplication(appId) {
-  if (!confirm("Bạn có chắc chắn muốn rút đơn ứng tuyển này không?")) return;
+  const ok = await showConfirmDialog({
+    title: "Rút đơn ứng tuyển",
+    message: "Bạn có chắc chắn muốn rút đơn ứng tuyển này không?",
+    confirmText: "Rút đơn",
+    variant: "danger",
+    icon: "fa-rotate-left",
+  });
+  if (!ok) return;
   try {
     await api(`/api/candidate/applications/${appId}/withdraw`, { method: "POST" });
     switchTab("applications");
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
   }
 }
 
@@ -679,12 +775,19 @@ function openEducationModal(eduId = null) {
 }
 
 async function deleteEducationItem(eduId) {
-  if (!confirm("Bạn muốn xóa mục học vấn này?")) return;
+  const ok = await showConfirmDialog({
+    title: "Xóa mục học vấn",
+    message: "Bạn có chắc chắn muốn xóa mục học vấn này khỏi hồ sơ?",
+    confirmText: "Xóa",
+    variant: "danger",
+    icon: "fa-trash",
+  });
+  if (!ok) return;
   try {
     await api(`/api/candidate/educations/${eduId}`, { method: "DELETE" });
     await reloadCandidateProfile();
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
   }
 }
 
@@ -752,12 +855,19 @@ function openExperienceModal(expId = null) {
 }
 
 async function deleteExperienceItem(expId) {
-  if (!confirm("Bạn muốn xóa kinh nghiệm làm việc này?")) return;
+  const ok = await showConfirmDialog({
+    title: "Xóa kinh nghiệm làm việc",
+    message: "Bạn có chắc chắn muốn xóa kinh nghiệm làm việc này khỏi hồ sơ?",
+    confirmText: "Xóa",
+    variant: "danger",
+    icon: "fa-trash",
+  });
+  if (!ok) return;
   try {
     await api(`/api/candidate/experiences/${expId}`, { method: "DELETE" });
     await reloadCandidateProfile();
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
   }
 }
 
@@ -808,12 +918,19 @@ function openSkillModal(skillId = null) {
 }
 
 async function deleteSkillItem(skillId) {
-  if (!confirm("Xóa kỹ năng này khỏi hồ sơ?")) return;
+  const ok = await showConfirmDialog({
+    title: "Xóa kỹ năng",
+    message: "Bạn có chắc chắn muốn xóa kỹ năng này khỏi hồ sơ?",
+    confirmText: "Xóa",
+    variant: "danger",
+    icon: "fa-trash",
+  });
+  if (!ok) return;
   try {
     await api(`/api/candidate/skills/${skillId}`, { method: "DELETE" });
     await reloadCandidateProfile();
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
   }
 }
 
@@ -923,7 +1040,7 @@ async function downloadCandidateCv(cvId, filename) {
   try {
     await apiDownload(`/api/candidate/cvs/${cvId}/download`, filename || "cv.pdf");
   } catch (err) {
-    alert("Lỗi tải xuống: " + err.message);
+    await showAlertDialog({ title: "Lỗi tải xuống", message: err.message });
   }
 }
 
@@ -932,16 +1049,23 @@ async function setDefaultCandidateCv(cvId) {
     await api(`/api/candidate/cvs/${cvId}/default`, { method: "PATCH" });
     await reloadCandidateProfile();
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
   }
 }
 
 async function deleteCandidateCv(cvId) {
-  if (!confirm("Bạn có chắc chắn muốn xóa CV này?")) return;
+  const ok = await showConfirmDialog({
+    title: "Xóa CV",
+    message: "Bạn có chắc chắn muốn xóa CV này khỏi hồ sơ?",
+    confirmText: "Xóa",
+    variant: "danger",
+    icon: "fa-trash",
+  });
+  if (!ok) return;
   try {
     await api(`/api/candidate/cvs/${cvId}`, { method: "DELETE" });
     await reloadCandidateProfile();
   } catch (err) {
-    alert(err.message);
+    await showAlertDialog({ title: "Thông báo lỗi", message: err.message });
   }
 }
