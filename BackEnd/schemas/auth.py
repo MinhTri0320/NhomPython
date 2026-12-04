@@ -102,11 +102,12 @@ class UserOut(BaseModel):
     role: str
     email_verified: bool = False
     is_active: bool = True
+    avatar_url: str | None = None
     created_at: datetime | None = None
     last_login_at: datetime | None = None
 
     @classmethod
-    def from_user(cls, user) -> "UserOut":
+    def from_user(cls, user, avatar_url: str | None = None) -> "UserOut":
         return cls(
             id=user.id,
             email=user.email,
@@ -114,6 +115,7 @@ class UserOut(BaseModel):
             role=user.role.code,
             email_verified=user.email_verified_at is not None,
             is_active=bool(user.is_active),
+            avatar_url=avatar_url,
             created_at=user.created_at,
             last_login_at=user.last_login_at,
         )

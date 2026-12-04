@@ -202,14 +202,14 @@
     </div>
   </section>
 
-  <!-- BANNER KÊU GỌI NHÀ TUYỂN DỤNG -->
-  <section style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #ffffff; padding: 60px 0;">
+  <!-- BANNER KÊU GỌI HÀNH ĐỘNG (TỰ ĐỘNG THAY ĐỔI THEO TRẠNG THÁI ĐĂNG NHẬP) -->
+  <section id="homeCtaBanner" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #ffffff; padding: 60px 0;">
     <div class="container text-center" style="max-width: 700px;">
-      <h2 style="font-size: 2rem; font-weight: 700; margin-bottom: 14px;">Bạn là Nhà tuyển dụng cần tìm nhân tài?</h2>
-      <p style="color: #94a3b8; font-size: 1.05rem; margin-bottom: 28px;">
+      <h2 id="ctaTitle" style="font-size: 2rem; font-weight: 700; margin-bottom: 14px;">Bạn là Nhà tuyển dụng cần tìm nhân tài?</h2>
+      <p id="ctaSubtitle" style="color: #94a3b8; font-size: 1.05rem; margin-bottom: 28px;">
         Đăng ký tài khoản doanh nghiệp ngay hôm nay để đăng tin tuyển dụng và kết nối với các ứng viên phù hợp nhất.
       </p>
-      <div class="d-flex justify-center gap-3" style="justify-content: center;">
+      <div id="ctaActions" class="d-flex justify-center gap-3" style="justify-content: center; flex-wrap: wrap;">
         <a href="register.html" class="btn btn-primary btn-lg">
           <i class="fa-solid fa-user-plus"></i> Đăng ký Nhà tuyển dụng
         </a>
@@ -275,7 +275,53 @@
   <script src="../js/notifications.js"></script>
   <script src="../js/navbar.js"></script>
   <script>
+    function renderHomeCtaByRole() {
+      const user = getUser();
+      if (!getToken() || !user) return;
+
+      const titleEl = document.getElementById("ctaTitle");
+      const subEl = document.getElementById("ctaSubtitle");
+      const actionsEl = document.getElementById("ctaActions");
+      if (!titleEl || !subEl || !actionsEl) return;
+
+      if (user.role === "CANDIDATE") {
+        titleEl.textContent = "Sẵn sàng chinh phục công việc mơ ước?";
+        subEl.textContent = "Cập nhật hồ sơ chuyên nghiệp, tải lên CV của bạn và theo dõi trạng thái ứng tuyển theo thời gian thực.";
+        actionsEl.innerHTML = `
+          <a href="jobs.html" class="btn btn-primary btn-lg">
+            <i class="fa-solid fa-magnifying-glass"></i> Tìm việc làm ngay
+          </a>
+          <a href="dashboard.html#profile" class="btn btn-secondary btn-lg">
+            <i class="fa-solid fa-id-card"></i> Quản lý hồ sơ & CV
+          </a>
+        `;
+      } else if (user.role === "RECRUITER") {
+        titleEl.textContent = "Quản lý chiến dịch tuyển dụng của doanh nghiệp";
+        subEl.textContent = "Đăng tin tuyển dụng mới, theo dõi lượt xem và xét duyệt hồ sơ ứng viên nhanh chóng.";
+        actionsEl.innerHTML = `
+          <a href="dashboard.html#manage-jobs" class="btn btn-primary btn-lg">
+            <i class="fa-solid fa-plus-circle"></i> Quản lý & đăng tin
+          </a>
+          <a href="dashboard.html#candidate-apps" class="btn btn-secondary btn-lg">
+            <i class="fa-solid fa-users"></i> Xem hồ sơ ứng viên
+          </a>
+        `;
+      } else if (user.role === "ADMIN") {
+        titleEl.textContent = "Bảng điều khiển Quản trị Hệ thống";
+        subEl.textContent = "Phê duyệt tin tuyển dụng, quản lý người dùng, danh mục và theo dõi thống kê toàn sàn.";
+        actionsEl.innerHTML = `
+          <a href="dashboard.html" class="btn btn-primary btn-lg">
+            <i class="fa-solid fa-gauge-high"></i> Vào Dashboard Admin
+          </a>
+          <a href="dashboard.html#moderate-jobs" class="btn btn-secondary btn-lg">
+            <i class="fa-solid fa-shield-halved"></i> Quản lý & duyệt tin
+          </a>
+        `;
+      }
+    }
+
     document.addEventListener("DOMContentLoaded", async () => {
+      renderHomeCtaByRole();
       const catSel = document.getElementById("homeCategorySelect");
       const locSel = document.getElementById("homeLocationSelect");
       const grid = document.getElementById("latestJobsGrid");

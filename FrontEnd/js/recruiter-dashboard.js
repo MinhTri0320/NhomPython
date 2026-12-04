@@ -23,7 +23,7 @@ async function ensureCatalogLoaded() {
 async function renderRecruiterViews(tabId, container, title, subtitle, actions) {
   if (tabId === "company-profile") {
     title.textContent = "Hồ sơ thông tin công ty";
-    subtitle.textContent = "Cập nhật thương hiệu tuyển dụng, logo và thông tin giới thiệu công ty (TRIS-43)";
+    subtitle.textContent = "Cập nhật thương hiệu tuyển dụng, logo và thông tin giới thiệu công ty";
     container.innerHTML = `<div class="card text-center" style="padding: 36px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải hồ sơ công ty...</div>`;
 
     try {
@@ -39,7 +39,7 @@ async function renderRecruiterViews(tabId, container, title, subtitle, actions) 
 
   if (tabId === "manage-jobs") {
     title.textContent = "Quản lý tin tuyển dụng";
-    subtitle.textContent = "Đăng tin, quản lý vị trí/yêu cầu và trạng thái hiển thị (TRIS-47, TRIS-51, TRIS-55)";
+    subtitle.textContent = "Đăng tin, quản lý vị trí/yêu cầu và trạng thái hiển thị";
     actions.innerHTML = `
       <button class="btn btn-primary btn-sm" onclick="openRecruiterJobModal()">
         <i class="fa-solid fa-plus"></i> Đăng tin mới
@@ -63,7 +63,7 @@ async function renderRecruiterViews(tabId, container, title, subtitle, actions) 
 
   if (tabId === "candidate-apps") {
     title.textContent = "Hồ sơ ứng viên ứng tuyển";
-    subtitle.textContent = "Xem danh sách hồ sơ theo từng tin, mở CV và cập nhật trạng thái xử lý (TRIS-91, TRIS-95)";
+    subtitle.textContent = "Xem danh sách hồ sơ theo từng tin, mở CV và cập nhật trạng thái xử lý";
     actions.innerHTML = `
       <button class="btn btn-secondary btn-sm" onclick="switchTab('candidate-apps')">
         <i class="fa-solid fa-rotate"></i> Làm mới
@@ -375,6 +375,10 @@ function renderCompanyProfileForm(container, company) {
     fd.append("file", file);
     try {
       recruiterCompany = await api("/api/company/me/logo", { method: "POST", body: fd });
+      currentUser.avatar_url = recruiterCompany.logo_url;
+      localStorage.setItem("user", JSON.stringify(currentUser));
+      renderUserAvatar(document.getElementById("topAvatar"), currentUser.full_name, currentUser.avatar_url);
+      renderUserAvatar(document.getElementById("sideAvatar"), currentUser.full_name, currentUser.avatar_url);
       renderCompanyProfileForm(container, recruiterCompany);
       showMessage(document.getElementById("companyMsg"), "Cập nhật logo công ty thành công!", true);
     } catch (err) {
@@ -470,7 +474,7 @@ function renderRecruiterJobsTable(container) {
                           <button class="btn btn-primary btn-sm" onclick="openJobApplicationsTab(${j.id})" title="Xem hồ sơ ứng viên nộp vào tin này">
                             <i class="fa-solid fa-users"></i> Hồ sơ
                           </button>
-                          <button class="btn btn-secondary btn-sm" onclick="openPositionsReqModal(${j.id})" title="Quản lý vị trí & yêu cầu (TRIS-55)">
+                          <button class="btn btn-secondary btn-sm" onclick="openPositionsReqModal(${j.id})" title="Quản lý vị trí & yêu cầu">
                             <i class="fa-solid fa-list-ul"></i> Vị trí/YC
                           </button>
                           ${j.status !== 'CLOSED' ? `

@@ -54,7 +54,7 @@
           <label class="form-label" for="full_name" id="nameLabel">Họ và tên của bạn</label>
           <div class="input-icon-wrap">
             <i class="fa-regular fa-user prefix-icon"></i>
-            <input id="full_name" name="full_name" type="text" class="form-control" placeholder="Nguyễn Văn A" required>
+            <input id="full_name" name="full_name" type="text" class="form-control" placeholder="Nhập họ và tên của bạn" required>
           </div>
         </div>
 
@@ -62,7 +62,7 @@
           <label class="form-label" for="company_name">Tên công ty / Doanh nghiệp <span style="color: var(--danger)">*</span></label>
           <div class="input-icon-wrap">
             <i class="fa-solid fa-building-flag prefix-icon"></i>
-            <input id="company_name" name="company_name" type="text" class="form-control" placeholder="Công ty TNHH Công nghệ ABC">
+            <input id="company_name" name="company_name" type="text" class="form-control" placeholder="Nhập tên công ty hoặc doanh nghiệp">
           </div>
         </div>
 
@@ -70,17 +70,16 @@
           <label class="form-label" for="email">Địa chỉ Email</label>
           <div class="input-icon-wrap">
             <i class="fa-regular fa-envelope prefix-icon"></i>
-            <input id="email" name="email" type="email" class="form-control" placeholder="email@example.com" required autocomplete="username">
+            <input id="email" name="email" type="email" class="form-control" placeholder="Nhập địa chỉ email của bạn" required autocomplete="username">
           </div>
-          <div class="form-hint">Mã xác thực tài khoản sẽ được gửi đến email này.</div>
         </div>
 
         <div class="form-group">
           <label class="form-label" for="password">Mật khẩu (tối thiểu 8 ký tự)</label>
           <div class="input-icon-wrap">
             <i class="fa-solid fa-lock prefix-icon"></i>
-            <input id="password" name="password" type="password" minlength="8" class="form-control" placeholder="••••••••" required autocomplete="new-password">
-            <button type="button" class="password-toggle" id="togglePassword">
+            <input id="password" name="password" type="password" minlength="8" class="form-control" placeholder="Nhập mật khẩu (tối thiểu 8 ký tự)" required autocomplete="new-password">
+            <button type="button" class="password-toggle" id="togglePassword" title="Hiện/ẩn mật khẩu">
               <i class="fa-regular fa-eye" id="eyeIcon"></i>
             </button>
           </div>
@@ -89,8 +88,11 @@
         <div class="form-group">
           <label class="form-label" for="confirm_password">Xác nhận mật khẩu</label>
           <div class="input-icon-wrap">
-            <i class="fa-solid fa-lock-check prefix-icon"></i>
-            <input id="confirm_password" name="confirm_password" type="password" minlength="8" class="form-control" placeholder="••••••••" required autocomplete="new-password">
+            <i class="fa-solid fa-lock prefix-icon"></i>
+            <input id="confirm_password" name="confirm_password" type="password" minlength="8" class="form-control" placeholder="Nhập lại mật khẩu để xác nhận" required autocomplete="new-password">
+            <button type="button" class="password-toggle" id="toggleConfirmPassword" title="Hiện/ẩn mật khẩu">
+              <i class="fa-regular fa-eye" id="confirmEyeIcon"></i>
+            </button>
           </div>
         </div>
 

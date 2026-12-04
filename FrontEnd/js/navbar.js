@@ -18,11 +18,14 @@ function renderNavbarAuth() {
     const roleBadgeClass = user.role === "ADMIN" ? "badge-danger" : (user.role === "RECRUITER" ? "badge-warning" : "badge-primary");
     const roleName = ROLE_NAMES[user.role] || user.role;
     const initial = (user.full_name || "U").charAt(0).toUpperCase();
+    const avatarInner = user.avatar_url
+      ? `<img src="${escapeHtml(resolveMediaUrl(user.avatar_url))}" alt="${escapeHtml(initial)}">`
+      : escapeHtml(initial);
 
     authContainer.innerHTML = `
       <div id="navNotificationBellWrap"></div>
       <div class="user-menu" id="userMenuToggle">
-        <div class="user-avatar">${initial}</div>
+        <div class="user-avatar">${avatarInner}</div>
         <div style="line-height: 1.2;">
           <div style="font-weight: 600; font-size: 0.9rem;">${escapeHtml(user.full_name)}</div>
           <span class="badge ${roleBadgeClass}" style="font-size: 0.7rem;">${roleName}</span>

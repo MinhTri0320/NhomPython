@@ -36,9 +36,9 @@ def logout(data: RefreshIn, db: Session = Depends(get_db)):
 
 
 @router.get("/me", response_model=UserOut)
-def me(user: User = Depends(get_current_user)):
+def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Thông tin người đang đăng nhập (cần header Authorization: Bearer <token>)."""
-    return UserOut.from_user(user)
+    return loginC.get_me_out(db, user)
 
 
 @router.put("/profile", response_model=UserOut)

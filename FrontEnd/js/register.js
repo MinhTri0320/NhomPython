@@ -10,6 +10,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const companyInput = document.getElementById("company_name");
   const roleInput = document.getElementById("role");
   const nameLabel = document.getElementById("nameLabel");
+  const fullNameInput = document.getElementById("full_name");
+  const emailInput = document.getElementById("email");
 
   const optionCandidate = document.getElementById("roleOptionCandidate");
   const optionRecruiter = document.getElementById("roleOptionRecruiter");
@@ -17,6 +19,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const togglePasswordBtn = document.getElementById("togglePassword");
   const passwordInput = document.getElementById("password");
   const eyeIcon = document.getElementById("eyeIcon");
+  const toggleConfirmBtn = document.getElementById("toggleConfirmPassword");
+  const confirmInput = document.getElementById("confirm_password");
+  const confirmEyeIcon = document.getElementById("confirmEyeIcon");
 
   // Xử lý chọn vai trò (Role Picker Cards)
   function selectRole(role) {
@@ -27,12 +32,16 @@ document.addEventListener("DOMContentLoaded", () => {
       companyBox.classList.remove("hidden");
       companyInput.required = true;
       nameLabel.textContent = "Họ và tên người liên hệ (HR / Đại diện)";
+      if (fullNameInput) fullNameInput.placeholder = "Nhập họ và tên người liên hệ";
+      if (emailInput) emailInput.placeholder = "Nhập địa chỉ email liên hệ";
     } else {
       optionCandidate.classList.add("selected");
       optionRecruiter.classList.remove("selected");
       companyBox.classList.add("hidden");
       companyInput.required = false;
       nameLabel.textContent = "Họ và tên của bạn";
+      if (fullNameInput) fullNameInput.placeholder = "Nhập họ và tên của bạn";
+      if (emailInput) emailInput.placeholder = "Nhập địa chỉ email của bạn";
     }
   }
 
@@ -40,13 +49,16 @@ document.addEventListener("DOMContentLoaded", () => {
   optionRecruiter.addEventListener("click", () => selectRole("RECRUITER"));
 
   // Toggle xem mật khẩu
-  if (togglePasswordBtn && passwordInput) {
-    togglePasswordBtn.addEventListener("click", () => {
-      const isPass = passwordInput.getAttribute("type") === "password";
-      passwordInput.setAttribute("type", isPass ? "text" : "password");
-      eyeIcon.className = isPass ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
+  function bindPasswordToggle(btn, input, icon) {
+    if (!btn || !input || !icon) return;
+    btn.addEventListener("click", () => {
+      const isPass = input.getAttribute("type") === "password";
+      input.setAttribute("type", isPass ? "text" : "password");
+      icon.className = isPass ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
     });
   }
+  bindPasswordToggle(togglePasswordBtn, passwordInput, eyeIcon);
+  bindPasswordToggle(toggleConfirmBtn, confirmInput, confirmEyeIcon);
 
   // Submit form đăng ký
   form.addEventListener("submit", async (e) => {
@@ -97,13 +109,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
       showMessage(
         msg,
-        "Đăng ký thành công! Hệ thống đã gửi link xác thực tài khoản vào email của bạn (hoặc kiểm tra log BackEnd nếu chưa cấu hình SMTP). Đang chuyển hướng đến đăng nhập...",
+        "Đăng ký tài khoản thành công! Đang chuyển hướng sang trang đăng nhập...",
         true
       );
 
       setTimeout(() => {
         window.location.href = "login.html";
-      }, 3000);
+      }, 1800);
 
     } catch (err) {
       showMessage(msg, err.message, false);

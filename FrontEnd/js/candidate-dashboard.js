@@ -27,7 +27,7 @@ async function renderCandidateViews(tabId, container, title, subtitle, actions) 
 
   if (tabId === "applications") {
     title.textContent = "Việc làm đã ứng tuyển";
-    subtitle.textContent = "Theo dõi trạng thái xử lý, xem lịch sử thay đổi và rút đơn khi cần (TRIS-83, TRIS-87)";
+    subtitle.textContent = "Theo dõi trạng thái xử lý, xem lịch sử thay đổi và rút đơn khi cần";
     actions.innerHTML = `<a href="jobs.html" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Tìm việc làm ngay</a>`;
 
     container.innerHTML = `<div class="card text-center" style="padding: 36px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách đơn ứng tuyển...</div>`;
@@ -343,13 +343,13 @@ function renderCandidateProfileSection(container) {
   container.innerHTML = `
     <div class="subtab-bar">
       <button class="subtab-btn ${candidateProfileSubTab === 'personal' ? 'active' : ''}" onclick="setCandidateSubTab('personal')">
-        <i class="fa-regular fa-user"></i> Thông tin cá nhân (TRIS-31)
+        <i class="fa-regular fa-user"></i> Thông tin cá nhân
       </button>
       <button class="subtab-btn ${candidateProfileSubTab === 'resume' ? 'active' : ''}" onclick="setCandidateSubTab('resume')">
-        <i class="fa-solid fa-graduation-cap"></i> Học vấn, Kinh nghiệm & Kỹ năng (TRIS-35)
+        <i class="fa-solid fa-graduation-cap"></i> Học vấn, Kinh nghiệm & Kỹ năng
       </button>
       <button class="subtab-btn ${candidateProfileSubTab === 'cv' ? 'active' : ''}" onclick="setCandidateSubTab('cv')">
-        <i class="fa-solid fa-file-pdf"></i> Quản lý CV PDF/DOCX (TRIS-39)
+        <i class="fa-solid fa-file-pdf"></i> Quản lý CV PDF/DOCX
       </button>
     </div>
     <div id="candidateSubTabBody"></div>
@@ -466,6 +466,10 @@ function renderCandidatePersonalForm(body, p) {
     fd.append("file", file);
     try {
       candidateProfileData = await api("/api/candidate/profile/avatar", { method: "POST", body: fd });
+      currentUser.avatar_url = candidateProfileData.avatar_url;
+      localStorage.setItem("user", JSON.stringify(currentUser));
+      renderUserAvatar(document.getElementById("topAvatar"), currentUser.full_name, currentUser.avatar_url);
+      renderUserAvatar(document.getElementById("sideAvatar"), currentUser.full_name, currentUser.avatar_url);
       renderCandidatePersonalForm(body, candidateProfileData);
       showMessage(document.getElementById("candProfileMsg"), "Cập nhật ảnh đại diện thành công!", true);
     } catch (err) {
@@ -496,6 +500,8 @@ function renderCandidatePersonalForm(body, p) {
       localStorage.setItem("user", JSON.stringify(currentUser));
       document.getElementById("topUserName").textContent = currentUser.full_name;
       document.getElementById("sideUserName").textContent = currentUser.full_name;
+      renderUserAvatar(document.getElementById("topAvatar"), currentUser.full_name, currentUser.avatar_url);
+      renderUserAvatar(document.getElementById("sideAvatar"), currentUser.full_name, currentUser.avatar_url);
       showMessage(msgEl, "Đã lưu thông tin cá nhân vào CSDL!", true);
     } catch (err) {
       showMessage(msgEl, err.message, false);

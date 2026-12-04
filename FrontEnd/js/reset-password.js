@@ -11,6 +11,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const togglePasswordBtn = document.getElementById("togglePassword");
   const passwordInput = document.getElementById("new_password");
   const eyeIcon = document.getElementById("eyeIcon");
+  const toggleConfirmBtn = document.getElementById("toggleConfirmPassword");
+  const confirmInput = document.getElementById("confirm_password");
+  const confirmEyeIcon = document.getElementById("confirmEyeIcon");
 
   if (!token) {
     showMessage(msg, "Liên kết không hợp lệ hoặc thiếu mã token đặt lại mật khẩu. Vui lòng yêu cầu cấp lại.", false);
@@ -19,13 +22,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Toggle xem mật khẩu
-  if (togglePasswordBtn && passwordInput) {
-    togglePasswordBtn.addEventListener("click", () => {
-      const isPass = passwordInput.getAttribute("type") === "password";
-      passwordInput.setAttribute("type", isPass ? "text" : "password");
-      eyeIcon.className = isPass ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
+  function bindPasswordToggle(btn, input, icon) {
+    if (!btn || !input || !icon) return;
+    btn.addEventListener("click", () => {
+      const isPass = input.getAttribute("type") === "password";
+      input.setAttribute("type", isPass ? "text" : "password");
+      icon.className = isPass ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
     });
   }
+  bindPasswordToggle(togglePasswordBtn, passwordInput, eyeIcon);
+  bindPasswordToggle(toggleConfirmBtn, confirmInput, confirmEyeIcon);
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();

@@ -20,7 +20,7 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
   // ------------------------------------------------------------------
   if (tabId === "manage-users") {
     title.textContent = "Quản lý người dùng hệ thống";
-    subtitle.textContent = "Tìm kiếm, xem chi tiết, khóa/mở khóa tài khoản và phân quyền vai trò (TRIS-126)";
+    subtitle.textContent = "Tìm kiếm, xem chi tiết, khóa/mở khóa tài khoản và phân quyền vai trò";
     actions.innerHTML = `
       <button class="btn btn-secondary btn-sm" onclick="switchTab('manage-users')">
         <i class="fa-solid fa-rotate"></i> Làm mới
@@ -58,13 +58,12 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
                 <th>Họ tên</th>
                 <th>Email</th>
                 <th>Vai trò</th>
-                <th>Xác thực</th>
                 <th>Trạng thái</th>
                 <th>Thao tác</th>
               </tr>
             </thead>
             <tbody id="userTableBody">
-              <tr><td colspan="7" class="text-center" style="padding: 24px;">Đang tải dữ liệu từ máy chủ...</td></tr>
+              <tr><td colspan="6" class="text-center" style="padding: 24px;">Đang tải dữ liệu từ máy chủ...</td></tr>
             </tbody>
           </table>
         </div>
@@ -99,16 +98,13 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
       tbody.innerHTML = "";
 
       if (users.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="text-center" style="padding: 24px;">Không tìm thấy người dùng phù hợp.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center" style="padding: 24px;">Không tìm thấy người dùng phù hợp.</td></tr>';
         return;
       }
 
       users.forEach((u) => {
         const tr = document.createElement("tr");
         const roleBadge = u.role === "ADMIN" ? "badge-danger" : (u.role === "RECRUITER" ? "badge-warning" : "badge-primary");
-        const verifiedBadge = u.email_verified
-          ? '<span class="badge badge-success"><i class="fa-solid fa-check"></i> Đã xác thực</span>'
-          : '<span class="badge badge-warning"><i class="fa-solid fa-clock"></i> Chưa xác thực</span>';
         const activeBadge = u.is_active
           ? '<span class="badge badge-success">Hoạt động</span>'
           : '<span class="badge badge-danger">Đã khóa</span>';
@@ -134,7 +130,6 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
           <td><strong>${escapeHtml(u.full_name)}</strong></td>
           <td>${escapeHtml(u.email)}</td>
           <td><span class="badge ${roleBadge}">${ROLE_NAMES[u.role] || u.role}</span></td>
-          <td>${verifiedBadge}</td>
           <td>${activeBadge}</td>
           <td>${actionHtml}</td>
         `;
@@ -142,7 +137,7 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
       });
     } catch (err) {
       document.getElementById("userTableBody").innerHTML = `
-        <tr><td colspan="7" class="text-center" style="color: var(--danger)">Không thể tải dữ liệu: ${escapeHtml(err.message)}</td></tr>
+        <tr><td colspan="6" class="text-center" style="color: var(--danger)">Không thể tải dữ liệu: ${escapeHtml(err.message)}</td></tr>
       `;
     }
     return;
@@ -153,7 +148,7 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
   // ------------------------------------------------------------------
   if (tabId === "manage-catalog") {
     title.textContent = "Quản lý Danh mục Ngành nghề & Địa điểm";
-    subtitle.textContent = "Thêm, sửa, ẩn/hiện hoặc xóa danh mục dùng chung toàn hệ thống (TRIS-130)";
+    subtitle.textContent = "Thêm, sửa, ẩn/hiện hoặc xóa danh mục dùng chung toàn hệ thống";
     actions.innerHTML = `
       <button class="btn btn-primary btn-sm" onclick="openCatalogModal('${adminCatalogSubTab}')">
         <i class="fa-solid fa-plus"></i> Thêm ${adminCatalogSubTab === "categories" ? "ngành nghề" : "địa điểm"}
@@ -235,7 +230,7 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
   // ------------------------------------------------------------------
   if (tabId === "moderate-jobs") {
     title.textContent = "Quản lý & Phê duyệt tin tuyển dụng";
-    subtitle.textContent = "Kiểm duyệt, ẩn, đóng hoặc xem toàn bộ tin tuyển dụng trên hệ thống (TRIS-59, TRIS-134)";
+    subtitle.textContent = "Kiểm duyệt, ẩn, đóng hoặc xem toàn bộ tin tuyển dụng trên hệ thống";
     actions.innerHTML = `
       <button class="btn btn-secondary btn-sm" onclick="switchTab('moderate-jobs')">
         <i class="fa-solid fa-rotate"></i> Làm mới
@@ -358,7 +353,7 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
   // ------------------------------------------------------------------
   if (tabId === "system-logs") {
     title.textContent = "Xử lý vi phạm & Cảnh báo hệ thống";
-    subtitle.textContent = "Tiếp nhận báo cáo vi phạm tin tuyển dụng và quét cảnh báo tự động (TRIS-134, TRIS-103, 107)";
+    subtitle.textContent = "Tiếp nhận báo cáo vi phạm tin tuyển dụng và quét cảnh báo tự động";
     actions.innerHTML = `
       <button class="btn btn-primary btn-sm" onclick="scanAllSystemAlerts()">
         <i class="fa-solid fa-bell"></i> Quét cảnh báo toàn hệ thống
@@ -480,7 +475,7 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
   // TRIS-119 & TRIS-123: OVERVIEW ADMIN (TOÀN HỆ THỐNG + XUẤT BÁO CÁO)
   // ------------------------------------------------------------------
   title.textContent = "Dashboard Quản trị Toàn hệ thống";
-  subtitle.textContent = "Thống kê người dùng, tin tuyển dụng, ngành nghề và xử lý vi phạm (TRIS-119, TRIS-123)";
+  subtitle.textContent = "Thống kê người dùng, tin tuyển dụng, ngành nghề và xử lý vi phạm";
   actions.innerHTML = `
     <div class="d-flex gap-2">
       <button class="btn btn-secondary btn-sm" onclick="exportAdminReport('excel')">
@@ -599,8 +594,7 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
         </div>
         <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 0.86rem; color: var(--text-muted);">
           Tài khoản hoạt động: <strong>${dash.active_users}</strong> &bull;
-          Đã khóa: <strong>${dash.locked_users}</strong> &bull;
-          Đã xác thực email: <strong>${dash.verified_users}</strong>
+          Đã khóa: <strong>${dash.locked_users}</strong>
         </div>
       </div>
     </div>
@@ -667,7 +661,6 @@ async function openUserDetailModal(userId) {
           <div><strong>Email:</strong> ${escapeHtml(u.email)}</div>
           <div><strong>Vai trò:</strong> <span class="badge ${roleBadge}">${ROLE_NAMES[u.role] || u.role}</span></div>
           <div><strong>Trạng thái:</strong> ${u.is_active ? '<span class="badge badge-success">Hoạt động</span>' : '<span class="badge badge-danger">Đã khóa</span>'}</div>
-          <div><strong>Xác thực email:</strong> ${u.email_verified ? 'Đã xác thực' : 'Chưa xác thực'}</div>
           <div><strong>Ngày tạo:</strong> ${formatDate(u.created_at)}</div>
           <div><strong>Đăng nhập cuối:</strong> ${u.last_login_at ? formatDate(u.last_login_at) : 'Chưa ghi nhận'}</div>
           ${u.company_name ? `<div><strong>Công ty:</strong> ${escapeHtml(u.company_name)} (${u.total_jobs} tin)</div>` : `<div><strong>Đơn đã nộp:</strong> ${u.total_applications}</div>`}

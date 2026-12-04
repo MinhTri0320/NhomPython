@@ -63,9 +63,8 @@ async function initDashboard() {
   }
 
   // Cập nhật thông tin Header & Sidebar
-  const initial = (currentUser.full_name || "U").charAt(0).toUpperCase();
-  document.getElementById("topAvatar").textContent = initial;
-  document.getElementById("sideAvatar").textContent = initial;
+  renderUserAvatar(document.getElementById("topAvatar"), currentUser.full_name, currentUser.avatar_url);
+  renderUserAvatar(document.getElementById("sideAvatar"), currentUser.full_name, currentUser.avatar_url);
   document.getElementById("topUserName").textContent = currentUser.full_name;
   document.getElementById("sideUserName").textContent = currentUser.full_name;
   document.getElementById("sideUserEmail").textContent = currentUser.email;
@@ -81,10 +80,6 @@ async function initDashboard() {
   const topRoleEl = document.getElementById("topUserRole");
   topRoleEl.className = "badge " + roleBadgeClass;
   topRoleEl.textContent = roleName;
-
-  if (!currentUser.email_verified) {
-    document.getElementById("verifyBox").classList.remove("hidden");
-  }
 
   buildSidebarMenu(currentUser.role);
   if (typeof initNotificationCenter === "function") {
@@ -135,16 +130,6 @@ function switchTab(tabId) {
     renderCandidateViews(tabId, content, viewTitle, viewSubtitle, viewActions);
   }
 }
-
-document.getElementById("resendBtn")?.addEventListener("click", async () => {
-  const box = document.getElementById("verifyMsg");
-  try {
-    const data = await api("/api/auth/resend-verification", { method: "POST" });
-    showMessage(box, data.message || "Đã gửi lại email xác thực!", true);
-  } catch (err) {
-    showMessage(box, err.message, false);
-  }
-});
 
 document.getElementById("logoutBtn")?.addEventListener("click", logout);
 

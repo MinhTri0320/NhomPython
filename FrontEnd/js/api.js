@@ -343,3 +343,14 @@ function resolveMediaUrl(url) {
   if (url.startsWith("http://") || url.startsWith("https://")) return url;
   return API_URL + url;
 }
+
+// Render ảnh đại diện vào phần tử .user-avatar (nếu chưa có ảnh thì hiện chữ cái đầu)
+function renderUserAvatar(el, fullName, avatarUrl) {
+  if (!el) return;
+  const initial = (fullName || "U").charAt(0).toUpperCase();
+  if (avatarUrl) {
+    el.innerHTML = `<img src="${escapeHtml(resolveMediaUrl(avatarUrl))}" alt="${escapeHtml(initial)}">`;
+  } else {
+    el.textContent = initial;
+  }
+}

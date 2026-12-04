@@ -25,22 +25,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Tiện ích điền nhanh tài khoản demo
-  document.getElementById("btnDemoAdmin")?.addEventListener("click", () => {
-    form.email.value = "admin@example.com";
-    form.password.value = "Admin@123";
-  });
-
-  document.getElementById("btnDemoCandidate")?.addEventListener("click", () => {
-    form.email.value = "candidate@example.com";
-    form.password.value = "Candidate@123";
-  });
-
-  document.getElementById("btnDemoRecruiter")?.addEventListener("click", () => {
-    form.email.value = "recruiter@example.com";
-    form.password.value = "Recruiter@123";
-  });
-
   // Xử lý gửi form đăng nhập
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
