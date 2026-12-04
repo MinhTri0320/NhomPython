@@ -82,21 +82,21 @@ def verify_email(db: Session, raw_token: str) -> User:
 
 # ---------------------------------------------------------------- Quên mật khẩu (Story 17)
 
-MAX_RESET_REQUESTS_PER_HOUR = 3
+MAX_RESET_REQUESTS_PER_HOUR = 10
 
 
-def request_password_reset(db: Session, email: str) -> None:
-    """Luôn kết thúc êm, không cho biết email có tồn tại hay không (tránh dò tài khoản)."""
+def request_password_reset(db: Session, email: str) -> str:
+    """Tạo token đặt lại mật khẩu dùng 1 lần và trả về token để giao diện điều hướng trực tiếp."""
     user = db.scalar(select(User).where(User.email == email))
     if user is None or not user.is_active:
-        return
+        raise AppError(404, "Không tìm thấy tài khoản hoạt động với địa chỉ email này")
     now = datetime.now()
     recent = db.scalar(
         select(func.count()).select_from(PasswordResetToken).where(
             PasswordResetToken.user_id == user.id,
             PasswordResetToken.created_at >= now - timedelta(hours=1)))
     if recent >= MAX_RESET_REQUESTS_PER_HOUR:
-        return
+        raise AppError(429, "Bạn đã yêu cầu đặt lại mật khẩu quá nhiều lần, vui lòng thử lại sau 1 giờ")
     db.execute(update(PasswordResetToken)
                .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
                .values(used_at=now))
@@ -106,12 +106,14 @@ def request_password_reset(db: Session, email: str) -> None:
         expires_at=now + timedelta(minutes=settings.RESET_PASSWORD_MINUTES)))
     db.commit()
 
-    link = f"{settings.FRONTEND_URL}/reset-password.html?token={raw}"
-    emailService.send_mail(
-        user.email, "Đặt lại mật khẩu",
-        f"Xin chào {user.full_name},\n\n"
-        f"Bấm vào liên kết sau để đặt lại mật khẩu (có hiệu lực {settings.RESET_PASSWORD_MINUTES} phút, dùng một lần):\n"
-        f"{link}\n\nNếu bạn không yêu cầu, hãy bỏ qua email này, mật khẩu của bạn không thay đổi.")
+    if settings.SMTP_HOST:
+        link = f"{settings.FRONTEND_URL}/reset-password.html?token={raw}"
+        emailService.send_mail(
+            user.email, "Đặt lại mật khẩu",
+            f"Xin chào {user.full_name},\n\n"
+            f"Bấm vào liên kết sau để đặt lại mật khẩu (có hiệu lực {settings.RESET_PASSWORD_MINUTES} phút, dùng một lần):\n"
+            f"{link}\n\nNếu bạn không yêu cầu, hãy bỏ qua email này, mật khẩu của bạn không thay đổi.")
+    return raw
 
 
 def reset_password(db: Session, raw_token: str, new_password: str) -> None:

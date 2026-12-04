@@ -1,6 +1,7 @@
 """Nghiệp vụ tin tuyển dụng, vị trí, yêu cầu, kiểm duyệt & danh mục (TRIS-47, 51, 55, 59)."""
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import math
+import re
 
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
@@ -119,6 +120,99 @@ def get_public_job(db: Session, job_id: int) -> Job:
 
 # ---------------------------------------------------------------- Nhà tuyển dụng (TRIS-47, 51, 55)
 
+DUPLICATE_JOB_THRESHOLD = 2
+DAILY_AUTO_APPROVE_LIMIT = 4
+SUSPICIOUS_KEYWORDS = (
+    "việc nhẹ lương cao",
+    "viec nhe luong cao",
+    "đặt cọc",
+    "dat coc",
+    "chuyển khoản trước",
+    "chuyen khoan truoc",
+    "đóng phí nhận việc",
+    "dong phi nhan viec",
+    "đóng phí giữ chỗ",
+    "dong phi giu cho",
+    "thu phí ứng tuyển",
+    "thu phi ung tuyen",
+    "hoa hồng 100%",
+    "hoa hong 100%",
+    "đa cấp",
+    "da cap",
+    "cờ bạc",
+    "co bac",
+    "cá độ",
+    "ca do",
+    "lừa đảo",
+    "lua dao",
+)
+
+
+def _normalize_text(text: str | None) -> str:
+    return re.sub(r"\s+", " ", (text or "").strip().lower())
+
+
+def evaluate_job_auto_moderation(
+    db: Session,
+    company_id: int,
+    title: str,
+    description: str,
+    benefits: str | None = None,
+    exclude_job_id: int | None = None,
+    previous_status: str | None = None,
+    check_rate_limit: bool = True,
+) -> list[str]:
+    """Đánh giá rủi ro theo 4 quy tắc. Trả về danh sách lý do cần Admin duyệt (rỗng = tự động duyệt)."""
+    reasons: list[str] = []
+
+    # Quy tắc 4a: Tin từng bị từ chối bắt buộc qua Admin duyệt lại
+    if previous_status == "REJECTED":
+        reasons.append("Tin từng bị từ chối, cần Admin kiểm duyệt lại")
+
+    # Quy tắc 1: Chống spam trùng lặp quá 2 lần trong cùng công ty (không tính Bản nháp)
+    norm_title = _normalize_text(title)
+    norm_desc = _normalize_text(description)
+    other_stmt = select(Job).where(Job.company_id == company_id, Job.status != "DRAFT")
+    if exclude_job_id is not None:
+        other_stmt = other_stmt.where(Job.id != exclude_job_id)
+    other_jobs = list(db.scalars(other_stmt).all())
+
+    dup_count = 0
+    for other in other_jobs:
+        same_title = _normalize_text(other.title) == norm_title
+        same_desc = len(norm_desc) >= 20 and _normalize_text(other.description) == norm_desc
+        if same_title or same_desc:
+            dup_count += 1
+    if dup_count >= DUPLICATE_JOB_THRESHOLD:
+        reasons.append(f"Phát hiện đăng tin có thông tin trùng lặp quá {DUPLICATE_JOB_THRESHOLD} lần")
+
+    # Quy tắc 2: Giới hạn tần suất tự động duyệt trong 24 giờ
+    if check_rate_limit:
+        since = datetime.now() - timedelta(hours=24)
+        rate_stmt = select(func.count(Job.id)).where(
+            Job.company_id == company_id,
+            Job.status != "DRAFT",
+            Job.created_at >= since,
+        )
+        if exclude_job_id is not None:
+            rate_stmt = rate_stmt.where(Job.id != exclude_job_id)
+        recent_count = db.scalar(rate_stmt) or 0
+        if recent_count >= DAILY_AUTO_APPROVE_LIMIT:
+            reasons.append(f"Đăng quá {DAILY_AUTO_APPROVE_LIMIT} tin trong vòng 24 giờ")
+
+    # Quy tắc 3: Lọc từ khóa nhạy cảm / nghi vấn lừa đảo
+    haystack = _normalize_text(f"{title} {description} {benefits or ''}")
+    matched_keywords: list[str] = []
+    for kw in SUSPICIOUS_KEYWORDS:
+        if kw in haystack and kw not in matched_keywords:
+            matched_keywords.append(kw)
+    if matched_keywords:
+        preview = ", ".join(f"'{k}'" for k in matched_keywords[:2])
+        reasons.append(f"Chứa từ khóa nhạy cảm/nghi vấn: {preview}")
+
+    return reasons
+
+
 def list_recruiter_jobs(db: Session, user: User, status: str | None = None) -> list[Job]:
     company = companyService.get_or_create_company(db, user)
     stmt = select(Job).where(Job.company_id == company.id).order_by(Job.created_at.desc(), Job.id.desc())
@@ -134,7 +228,22 @@ def get_recruiter_job(db: Session, user: User, job_id: int) -> Job:
 def create_job(db: Session, user: User, data: JobCreateIn) -> Job:
     _validate_catalog_ids(db, data.category_id, data.location_id)
     company = companyService.get_or_create_company(db, user)
-    initial_status = "PENDING" if data.submit_for_review else "DRAFT"
+    now = datetime.now()
+
+    flags: list[str] = []
+    if not data.submit_for_review:
+        initial_status = "DRAFT"
+        published_at = None
+    else:
+        flags = evaluate_job_auto_moderation(
+            db, company.id, data.title, data.description, data.benefits
+        )
+        if flags:
+            initial_status = "PENDING"
+            published_at = None
+        else:
+            initial_status = "APPROVED"
+            published_at = now
 
     job = Job(
         company_id=company.id,
@@ -149,6 +258,7 @@ def create_job(db: Session, user: User, data: JobCreateIn) -> Job:
         quantity=data.quantity,
         deadline=data.deadline,
         status=initial_status,
+        published_at=published_at,
     )
     db.add(job)
     db.flush()
@@ -169,12 +279,21 @@ def create_job(db: Session, user: User, data: JobCreateIn) -> Job:
             is_required=req.is_required,
             sort_order=req.sort_order or idx,
         ))
-    if initial_status == "PENDING":
-        db.add(JobModeration(job_id=job.id, status="PENDING"))
+    if initial_status == "APPROVED":
+        db.add(JobModeration(
+            job_id=job.id,
+            reviewer_id=None,
+            status="APPROVED",
+            reason="Tự động duyệt (đạt kiểm tra an toàn)",
+            reviewed_at=now,
+        ))
+    elif initial_status == "PENDING":
+        reason_text = ("Tự động chuyển duyệt: " + "; ".join(flags))[:500]
+        db.add(JobModeration(job_id=job.id, status="PENDING", reason=reason_text))
         _notify_admins(
             db,
-            title=f"Tin mới chờ duyệt: {job.title}",
-            content=f"{company.name} vừa gửi tin tuyển dụng '{job.title}' chờ phê duyệt.",
+            title=f"Tin cần kiểm duyệt: {job.title}",
+            content=f"{company.name} đăng tin '{job.title}'. {reason_text}",
             ref_type="JOB",
             ref_id=job.id,
         )
@@ -190,6 +309,7 @@ def update_job(db: Session, user: User, job_id: int, data: JobUpdateIn) -> Job:
         raise AppError(400, "Tin đã đóng, không thể chỉnh sửa")
     _validate_catalog_ids(db, data.category_id, data.location_id)
 
+    prev_status = job.status
     job.title = data.title
     job.category_id = data.category_id
     job.location_id = data.location_id
@@ -201,28 +321,41 @@ def update_job(db: Session, user: User, job_id: int, data: JobUpdateIn) -> Job:
     job.quantity = data.quantity
     job.deadline = data.deadline
 
-    if data.submit_for_review:
-        if job.status != "PENDING":
+    if data.submit_for_review or prev_status in ("APPROVED", "REJECTED", "PENDING"):
+        flags = evaluate_job_auto_moderation(
+            db,
+            job.company_id,
+            data.title,
+            data.description,
+            data.benefits,
+            exclude_job_id=job.id,
+            previous_status=prev_status,
+            check_rate_limit=(prev_status == "DRAFT"),
+        )
+        now = datetime.now()
+        if flags:
+            reason_text = ("Tự động chuyển duyệt: " + "; ".join(flags))[:500]
             job.status = "PENDING"
-            db.add(JobModeration(job_id=job.id, status="PENDING"))
+            db.add(JobModeration(job_id=job.id, status="PENDING", reason=reason_text))
             _notify_admins(
                 db,
                 title=f"Tin chờ duyệt lại: {job.title}",
-                content=f"Tin tuyển dụng '{job.title}' vừa được cập nhật và gửi duyệt lại.",
+                content=f"Tin '{job.title}' vừa cập nhật. {reason_text}",
                 ref_type="JOB",
                 ref_id=job.id,
             )
-    elif job.status in ("APPROVED", "REJECTED"):
-        # Sửa tin đã duyệt/bị từ chối -> chuyển sang chờ duyệt lại hoặc nháp
-        job.status = "PENDING"
-        db.add(JobModeration(job_id=job.id, status="PENDING"))
-        _notify_admins(
-            db,
-            title=f"Tin chờ duyệt lại: {job.title}",
-            content=f"Tin tuyển dụng '{job.title}' vừa được chỉnh sửa và cần duyệt lại.",
-            ref_type="JOB",
-            ref_id=job.id,
-        )
+        else:
+            job.status = "APPROVED"
+            if job.published_at is None:
+                job.published_at = now
+            if prev_status != "APPROVED":
+                db.add(JobModeration(
+                    job_id=job.id,
+                    reviewer_id=None,
+                    status="APPROVED",
+                    reason="Tự động duyệt (đạt kiểm tra an toàn)",
+                    reviewed_at=now,
+                ))
 
     db.commit()
     db.refresh(job)
@@ -237,7 +370,7 @@ def change_job_status(db: Session, user: User, job_id: int, new_status: str) -> 
         return job
 
     allowed = {
-        "DRAFT": {"PENDING", "CLOSED"},
+        "DRAFT": {"PENDING", "APPROVED", "CLOSED"},
         "PENDING": {"DRAFT", "CLOSED"},
         "REJECTED": {"DRAFT", "PENDING", "CLOSED"},
         "APPROVED": {"HIDDEN", "CLOSED"},
@@ -247,18 +380,58 @@ def change_job_status(db: Session, user: User, job_id: int, new_status: str) -> 
     if new_status not in allowed.get(cur, set()):
         raise AppError(400, f"Không thể chuyển trạng thái từ '{cur}' sang '{new_status}'")
 
-    job.status = new_status
-    if new_status == "PENDING":
-        db.add(JobModeration(job_id=job.id, status="PENDING"))
-        _notify_admins(
+    now = datetime.now()
+    if cur == "DRAFT" and new_status in ("PENDING", "APPROVED"):
+        flags = evaluate_job_auto_moderation(
             db,
-            title=f"Tin mới chờ duyệt: {job.title}",
-            content=f"Tin tuyển dụng '{job.title}' đã được gửi lên hàng đợi kiểm duyệt.",
-            ref_type="JOB",
-            ref_id=job.id,
+            job.company_id,
+            job.title,
+            job.description,
+            job.benefits,
+            exclude_job_id=job.id,
+            previous_status=cur,
+            check_rate_limit=True,
         )
-    elif new_status == "CLOSED":
-        job.closed_at = datetime.now()
+        if flags:
+            reason_text = ("Tự động chuyển duyệt: " + "; ".join(flags))[:500]
+            job.status = "PENDING"
+            db.add(JobModeration(job_id=job.id, status="PENDING", reason=reason_text))
+            _notify_admins(
+                db,
+                title=f"Tin cần kiểm duyệt: {job.title}",
+                content=f"Tin tuyển dụng '{job.title}' vừa được gửi đăng. {reason_text}",
+                ref_type="JOB",
+                ref_id=job.id,
+            )
+        else:
+            job.status = "APPROVED"
+            if job.published_at is None:
+                job.published_at = now
+            db.add(JobModeration(
+                job_id=job.id,
+                reviewer_id=None,
+                status="APPROVED",
+                reason="Tự động duyệt (đạt kiểm tra an toàn)",
+                reviewed_at=now,
+            ))
+    else:
+        job.status = new_status
+        if new_status == "PENDING":
+            pending_reason = (
+                "Tin từng bị từ chối, nhà tuyển dụng gửi duyệt lại"
+                if cur == "REJECTED"
+                else "Nhà tuyển dụng gửi yêu cầu kiểm duyệt"
+            )
+            db.add(JobModeration(job_id=job.id, status="PENDING", reason=pending_reason))
+            _notify_admins(
+                db,
+                title=f"Tin mới chờ duyệt: {job.title}",
+                content=f"Tin tuyển dụng '{job.title}' đã được gửi lên hàng đợi kiểm duyệt.",
+                ref_type="JOB",
+                ref_id=job.id,
+            )
+        elif new_status == "CLOSED":
+            job.closed_at = datetime.now()
 
     db.commit()
     db.refresh(job)

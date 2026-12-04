@@ -1,5 +1,5 @@
 // ==========================================================================
-// LOGIN LOGIC (TRIS-19: Đăng nhập / đăng xuất)
+// LOGIN LOGIC (TRIS-19: Đăng nhập / đăng xuất & Ghi nhớ đăng nhập)
 // ==========================================================================
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -15,6 +15,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const togglePasswordBtn = document.getElementById("togglePassword");
   const passwordInput = document.getElementById("password");
   const eyeIcon = document.getElementById("eyeIcon");
+  const rememberCheckbox = document.getElementById("rememberMe");
+
+  // Khôi phục email đã ghi nhớ từ lần đăng nhập trước
+  const rememberedEmail = localStorage.getItem("remembered_email");
+  if (rememberedEmail && form?.email) {
+    form.email.value = rememberedEmail;
+    if (rememberCheckbox) rememberCheckbox.checked = true;
+  }
 
   // Hiện / ẩn mật khẩu
   if (togglePasswordBtn && passwordInput) {
@@ -34,16 +42,25 @@ document.addEventListener("DOMContentLoaded", () => {
     submitBtn.disabled = true;
     submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang đăng nhập...';
 
+    const email = form.email.value.trim();
+    const remember = Boolean(rememberCheckbox?.checked);
+
     try {
       const data = await api("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({
-          email: form.email.value.trim(),
+          email,
           password: form.password.value,
         }),
       });
 
-      saveSession(data);
+      saveSession(data, remember);
+      if (remember) {
+        localStorage.setItem("remembered_email", email);
+      } else {
+        localStorage.removeItem("remembered_email");
+      }
+
       showMessage(msg, "Đăng nhập thành công! Đang chuyển hướng...", true);
       setTimeout(() => {
         window.location.href = "dashboard.html";

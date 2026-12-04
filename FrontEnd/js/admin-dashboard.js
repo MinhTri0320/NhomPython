@@ -301,6 +301,9 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
                         <td>
                           <strong>${escapeHtml(j.title)}</strong>
                           <div style="font-size: 0.78rem; color: var(--text-muted);">${formatSalaryRange(j.salary_min, j.salary_max)} &bull; ${JOB_TYPE_NAMES[j.job_type] || j.job_type}</div>
+                          ${j.status === 'PENDING' && j.moderation_note
+                            ? `<div style="font-size: 0.78rem; color: var(--warning); margin-top: 3px;"><i class="fa-solid fa-triangle-exclamation"></i> ${escapeHtml(j.moderation_note)}</div>`
+                            : ""}
                         </td>
                         <td>${escapeHtml(j.company_name)}</td>
                         <td>${escapeHtml(j.category_name)}<div style="font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(j.location_name)}</div></td>
@@ -894,6 +897,13 @@ async function openModerateJobModal(jobId) {
           <strong>Hạn nộp:</strong> ${formatDate(job.deadline)}
         </div>
       </div>
+
+      ${job.status === 'PENDING' && job.moderation_note ? `
+        <div style="padding: 12px 14px; border-radius: var(--radius-sm); background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning); margin-bottom: 14px; font-size: 0.88rem;">
+          <strong><i class="fa-solid fa-triangle-exclamation"></i> Lý do hệ thống tự động giữ chờ duyệt:</strong><br>
+          ${escapeHtml(job.moderation_note)}
+        </div>
+      ` : ""}
 
       <div style="background: var(--secondary-light); padding: 14px; border-radius: var(--radius-sm); margin-bottom: 14px;">
         <div style="font-weight: 600; margin-bottom: 6px;">Mô tả công việc</div>

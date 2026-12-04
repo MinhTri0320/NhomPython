@@ -467,7 +467,7 @@ function renderCandidatePersonalForm(body, p) {
     try {
       candidateProfileData = await api("/api/candidate/profile/avatar", { method: "POST", body: fd });
       currentUser.avatar_url = candidateProfileData.avatar_url;
-      localStorage.setItem("user", JSON.stringify(currentUser));
+      saveUser(currentUser);
       renderUserAvatar(document.getElementById("topAvatar"), currentUser.full_name, currentUser.avatar_url);
       renderUserAvatar(document.getElementById("sideAvatar"), currentUser.full_name, currentUser.avatar_url);
       renderCandidatePersonalForm(body, candidateProfileData);
@@ -495,9 +495,9 @@ function renderCandidatePersonalForm(body, p) {
         method: "PUT",
         body: JSON.stringify(payload),
       });
-      // Cập nhật tên hiển thị ở header/sidebar và localStorage
+      // Cập nhật tên hiển thị ở header/sidebar và phiên người dùng
       currentUser.full_name = candidateProfileData.full_name;
-      localStorage.setItem("user", JSON.stringify(currentUser));
+      saveUser(currentUser);
       document.getElementById("topUserName").textContent = currentUser.full_name;
       document.getElementById("sideUserName").textContent = currentUser.full_name;
       renderUserAvatar(document.getElementById("topAvatar"), currentUser.full_name, currentUser.avatar_url);

@@ -1,5 +1,4 @@
 """Nghiệp vụ đăng ký / đăng nhập (Story 15, 16, 17, 18)."""
-import logging
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, select, update
@@ -13,7 +12,6 @@ from models.loginAttempt import LoginAttempt
 from models.role import ADMIN, CANDIDATE, RECRUITER, Role
 from models.token import RefreshToken
 from models.user import User
-from services import tokenService
 from services.errors import AppError
 from services.security import hash_password, verify_password
 
@@ -47,11 +45,6 @@ def register(db: Session, email: str, password: str, full_name: str,
         db.rollback()
         raise AppError(409, "Email đã được sử dụng")
     db.refresh(user)
-    try:   # gửi email xác thực (Story 15); lỗi gửi mail không làm hỏng việc đăng ký
-        tokenService.send_verification_email(db, user)
-    except Exception:  # noqa: BLE001
-        db.rollback()
-        logging.getLogger("uvicorn.error").exception("Không gửi được email xác thực cho %s", email)
     return user
 
 
@@ -79,8 +72,6 @@ def authenticate(db: Session, email: str, password: str, ip: str | None) -> User
         raise AppError(401, "Email hoặc mật khẩu không đúng")
     if not user.is_active:
         raise AppError(403, "Tài khoản đã bị khóa")
-    if settings.REQUIRE_EMAIL_VERIFIED and user.email_verified_at is None:
-        raise AppError(403, "Hãy xác thực email trước khi đăng nhập (kiểm tra hộp thư của bạn)")
 
     user.last_login_at = datetime.now()
     db.add(LoginAttempt(email=email, user_id=user.id, ip_address=ip, is_success=True))

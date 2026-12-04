@@ -132,6 +132,12 @@ class MessageOut(BaseModel):
     message: str
 
 
+class ForgotPasswordOut(MessageOut):
+    reset_token: str | None = None
+    reset_url: str | None = None
+    expires_minutes: int | None = None
+
+
 class AdminStatsOut(BaseModel):
     total_users: int
     total_candidates: int

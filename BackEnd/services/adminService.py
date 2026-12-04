@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from models.application import Application
 from models.catalog import Category, Location
 from models.company import Company
-from models.job import Job
+from models.job import Job, JobModeration
 from models.report import JobReport
 from models.role import ADMIN, Role
 from models.token import RefreshToken
@@ -274,6 +274,9 @@ def delete_location(db: Session, loc_id: int) -> None:
 # TRIS-134: BÁO CÁO VI PHẠM & XỬ LÝ TIN TUYỂN DỤNG
 # =====================================================================
 
+AUTO_HOLD_REPORT_THRESHOLD = 2
+
+
 def create_job_report(db: Session, reporter: User, job_id: int, data: JobReportCreateIn) -> JobReport:
     job = db.get(Job, job_id)
     if not job:
@@ -302,16 +305,45 @@ def create_job_report(db: Session, reporter: User, job_id: int, data: JobReportC
     db.add(report)
     db.flush()
 
+    open_reports_count = db.scalar(
+        select(func.count(JobReport.id)).where(
+            JobReport.job_id == job_id,
+            JobReport.status == "OPEN",
+        )
+    ) or 0
+    auto_held = open_reports_count >= AUTO_HOLD_REPORT_THRESHOLD and job.status == "APPROVED"
+    hold_reason = (
+        f"Tự động tạm giữ: Tin nhận {open_reports_count} báo cáo vi phạm chưa xử lý"
+        if auto_held
+        else None
+    )
+    if auto_held:
+        job.status = "PENDING"
+        db.add(JobModeration(job_id=job.id, status="PENDING", reason=hold_reason))
+        if job.company:
+            notificationService.create_notification(
+                db,
+                user_id=job.company.owner_id,
+                noti_type="SYSTEM",
+                title=f"Tin tuyển dụng bị tạm giữ kiểm duyệt: {job.title}",
+                content=hold_reason,
+                ref_type="JOB",
+                ref_id=job.id,
+            )
+
     admins = db.scalars(
         select(User).join(Role).where(Role.code == ADMIN, User.is_active.is_(True))
     ).all()
     for adm in admins:
+        content = f"{reporter.full_name} báo cáo tin '{job.title}' vi phạm: {data.reason}"
+        if auto_held:
+            content += f" ({hold_reason}; tin đã tự động tạm chuyển về chờ kiểm duyệt)."
         notificationService.create_notification(
             db,
             user_id=adm.id,
             noti_type="SYSTEM",
             title=f"Báo cáo vi phạm mới: {job.title}",
-            content=f"{reporter.full_name} báo cáo tin '{job.title}' vi phạm: {data.reason}",
+            content=content,
             ref_type="JOB",
             ref_id=job.id,
         )

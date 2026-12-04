@@ -1,14 +1,19 @@
 """Quên và đặt lại mật khẩu (Story 17)."""
 from sqlalchemy.orm import Session
 
-from schemas.auth import ForgotPasswordIn, MessageOut, ResetPasswordIn
+from config.settings import settings
+from schemas.auth import ForgotPasswordIn, ForgotPasswordOut, MessageOut, ResetPasswordIn
 from services import tokenService
 
 
-def forgot_password(db: Session, data: ForgotPasswordIn) -> MessageOut:
-    tokenService.request_password_reset(db, data.email)
-    # Luôn trả cùng một thông báo dù email có tồn tại hay không
-    return MessageOut(message="Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu")
+def forgot_password(db: Session, data: ForgotPasswordIn) -> ForgotPasswordOut:
+    raw_token = tokenService.request_password_reset(db, data.email)
+    return ForgotPasswordOut(
+        message=f"Đã tạo liên kết đặt lại mật khẩu (hiệu lực {settings.RESET_PASSWORD_MINUTES} phút, dùng 1 lần).",
+        reset_token=raw_token,
+        reset_url=f"reset-password.html?token={raw_token}",
+        expires_minutes=settings.RESET_PASSWORD_MINUTES,
+    )
 
 
 def reset_password(db: Session, data: ResetPasswordIn) -> MessageOut:

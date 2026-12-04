@@ -55,7 +55,7 @@ async function initDashboard() {
 
   try {
     currentUser = await api("/api/auth/me");
-    localStorage.setItem("user", JSON.stringify(currentUser));
+    saveUser(currentUser);
   } catch (err) {
     clearSession();
     window.location.href = "login.html";

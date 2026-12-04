@@ -24,7 +24,6 @@ from routes import (
     notificationR,
     recruiterStatsR,
     registerR,
-    verifyEmailR,
 )
 from services.errors import AppError
 from services.fileService import UPLOAD_ROOT, ensure_upload_dirs
@@ -51,7 +50,6 @@ app.mount("/uploads/logos", StaticFiles(directory=str(UPLOAD_ROOT / "logos"), ht
 
 app.include_router(registerR.router)
 app.include_router(loginR.router)
-app.include_router(verifyEmailR.router)
 app.include_router(forgotPasswordR.router)
 app.include_router(adminR.router)
 app.include_router(candidateR.router)

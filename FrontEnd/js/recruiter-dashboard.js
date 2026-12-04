@@ -10,6 +10,7 @@ let catalogLocations = [];
 let recruiterAppsCache = [];
 let recruiterAppJobFilter = "";
 let recruiterAppStatusFilter = "";
+let recruiterJobFlash = null;
 
 async function ensureCatalogLoaded() {
   if (catalogCategories.length === 0) {
@@ -376,7 +377,7 @@ function renderCompanyProfileForm(container, company) {
     try {
       recruiterCompany = await api("/api/company/me/logo", { method: "POST", body: fd });
       currentUser.avatar_url = recruiterCompany.logo_url;
-      localStorage.setItem("user", JSON.stringify(currentUser));
+      saveUser(currentUser);
       renderUserAvatar(document.getElementById("topAvatar"), currentUser.full_name, currentUser.avatar_url);
       renderUserAvatar(document.getElementById("sideAvatar"), currentUser.full_name, currentUser.avatar_url);
       renderCompanyProfileForm(container, recruiterCompany);
@@ -419,8 +420,14 @@ function renderRecruiterJobsTable(container) {
     { val: "CLOSED", label: "Đã đóng" },
   ];
 
+  const flashHtml = recruiterJobFlash
+    ? `<div class="msg ${recruiterJobFlash.type === "warning" ? "" : "ok"}" style="display:flex; margin-bottom:14px;${recruiterJobFlash.type === "warning" ? " background:var(--warning-bg); color:var(--warning); border:1px solid var(--warning);" : ""}"><i class="fa-solid ${recruiterJobFlash.type === "warning" ? "fa-shield-halved" : "fa-circle-check"}"></i> <span>${escapeHtml(recruiterJobFlash.text)}</span></div>`
+    : "";
+  recruiterJobFlash = null;
+
   container.innerHTML = `
     <div class="card">
+      ${flashHtml}
       <div class="filter-bar">
         <div class="d-flex align-center gap-2">
           <label style="font-size: 0.9rem; font-weight: 600;">Lọc trạng thái:</label>
@@ -461,6 +468,9 @@ function renderRecruiterJobsTable(container) {
                         ${j.status === 'REJECTED' && j.rejection_reason
                           ? `<div class="reject-reason"><i class="fa-solid fa-circle-exclamation"></i> Lý do từ chối: ${escapeHtml(j.rejection_reason)}</div>`
                           : ""}
+                        ${j.status === 'PENDING' && j.moderation_note
+                          ? `<div style="font-size: 0.78rem; color: var(--warning); margin-top: 4px;"><i class="fa-solid fa-shield-halved"></i> ${escapeHtml(j.moderation_note)}</div>`
+                          : ""}
                       </td>
                       <td>
                         <div>${escapeHtml(j.category_name)}</div>
@@ -482,8 +492,11 @@ function renderRecruiterJobsTable(container) {
                               <i class="fa-solid fa-pen"></i>
                             </button>
                           ` : ""}
-                          ${(j.status === 'DRAFT' || j.status === 'REJECTED') ? `
-                            <button class="btn btn-primary btn-sm" onclick="changeRecruiterJobStatus(${j.id}, 'PENDING')">Gửi duyệt</button>
+                          ${j.status === 'DRAFT' ? `
+                            <button class="btn btn-primary btn-sm" onclick="changeRecruiterJobStatus(${j.id}, 'APPROVED')">Đăng tin</button>
+                          ` : ""}
+                          ${j.status === 'REJECTED' ? `
+                            <button class="btn btn-primary btn-sm" onclick="changeRecruiterJobStatus(${j.id}, 'PENDING')">Gửi duyệt lại</button>
                           ` : ""}
                           ${j.status === 'APPROVED' ? `
                             <button class="btn btn-secondary btn-sm" onclick="changeRecruiterJobStatus(${j.id}, 'HIDDEN')" title="Tạm ẩn tin"><i class="fa-solid fa-eye-slash"></i></button>
@@ -515,6 +528,25 @@ function renderRecruiterJobsTable(container) {
   });
 }
 
+const JOB_TITLE_PLACEHOLDERS_BY_SLUG = {
+  "cong-nghe-thong-tin": "VD: Lập trình viên Python / FastAPI, Kỹ sư Frontend React",
+  "kinh-doanh-ban-hang": "VD: Nhân viên Kinh doanh B2B, Chuyên viên Tư vấn Bán hàng",
+  "marketing-truyen-thong": "VD: Chuyên viên Digital Marketing, Nhân viên Content & Social Media",
+  "ke-toan-kiem-toan": "VD: Kế toán Tổng hợp, Chuyên viên Kiểm toán Nội bộ",
+  "nhan-su-hanh-chinh": "VD: Chuyên viên Tuyển dụng (HR), Nhân viên Hành chính - Nhân sự (C&B)",
+  "thiet-ke-sang-tao": "VD: UI/UX Designer, Nhân viên Thiết kế Đồ họa (Graphic Designer)",
+  "giao-duc-dao-tao": "VD: Giảng viên Tiếng Anh / IELTS, Chuyên viên Đào tạo Nội bộ (L&D)",
+  "san-xuat-ky-thuat": "VD: Kỹ sư Tự động hóa (PLC), Kỹ sư Quản lý Chất lượng (QA/QC)",
+  "y-te-duoc": "VD: Trình Dược viên ETC / OTC, Dược sĩ Nhà thuốc",
+  khac: "VD: Nhân viên Điều phối Logistics, Chuyên viên Chăm sóc Khách hàng",
+};
+
+function getJobTitlePlaceholder(categoryId) {
+  const cat = catalogCategories.find((c) => Number(c.id) === Number(categoryId));
+  if (!cat) return "VD: Nhập tiêu đề vị trí cần tuyển dụng";
+  return JOB_TITLE_PLACEHOLDERS_BY_SLUG[cat.slug] || `VD: Chuyên viên / Nhân viên ${cat.name}`;
+}
+
 // --- Modal tạo / sửa tin tuyển dụng (TRIS-47 & TRIS-51) ---
 async function openRecruiterJobModal(jobId = null) {
   try {
@@ -533,6 +565,7 @@ async function openRecruiterJobModal(jobId = null) {
   }
 
   const defaultDeadline = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const initialCategoryId = job?.category_id ?? catalogCategories[0]?.id;
 
   openAppModal(
     job ? '<i class="fa-solid fa-pen"></i> Chỉnh sửa tin tuyển dụng' : '<i class="fa-solid fa-plus-circle"></i> Đăng tin tuyển dụng mới',
@@ -541,7 +574,7 @@ async function openRecruiterJobModal(jobId = null) {
       <form id="recruiterJobForm">
         <div class="form-group">
           <label class="form-label">Tiêu đề công việc <span style="color:var(--danger)">*</span></label>
-          <input type="text" class="form-control" name="title" value="${escapeHtml(job?.title || '')}" placeholder="VD: Lập trình viên Python / FastAPI" required>
+          <input type="text" class="form-control" name="title" value="${escapeHtml(job?.title || '')}" placeholder="${escapeHtml(getJobTitlePlaceholder(initialCategoryId))}" required>
         </div>
 
         <div class="form-grid-2">
@@ -596,29 +629,72 @@ async function openRecruiterJobModal(jobId = null) {
           <textarea class="form-control" name="benefits" rows="3" placeholder="Lương thưởng, bảo hiểm, chế độ đãi ngộ...">${escapeHtml(job?.benefits || '')}</textarea>
         </div>
 
-        <div class="form-group">
-          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.9rem;">
-            <input type="checkbox" name="submit_for_review" ${!job || job.status !== 'DRAFT' ? 'checked' : ''} style="width:auto;">
-            <span>Gửi Admin kiểm duyệt ngay (bỏ chọn để lưu Bản nháp)</span>
-          </label>
+        <div class="form-group" style="margin-bottom: 12px;">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:0.84rem; color:var(--text-muted);">
+            <i class="fa-solid fa-circle-info" style="color: var(--primary);"></i>
+            <span>Tin đạt chuẩn sẽ hiển thị ngay.</span>
+            <button type="button" id="toggleJobPolicyBtn" style="background:none; border:none; padding:0; color:var(--primary); font-weight:600; cursor:pointer; text-decoration:underline; font-size:0.84rem;">Xem quy định kiểm duyệt</button>
+          </div>
+          <div id="jobModerationPolicyBox" class="hidden" style="margin-top:8px; padding:10px 12px; border-radius:var(--radius-sm); background:var(--secondary-light); border:1px solid var(--border); font-size:0.82rem; color:var(--text-muted); line-height:1.5;">
+            <strong style="color:var(--text-main); display:block; margin-bottom:4px;">Quy định tự động chuyển Admin duyệt:</strong>
+            <ul style="margin:0; padding-left:18px;">
+              <li>Đăng tin trùng lặp tiêu đề hoặc nội dung quá 2 lần trong cùng công ty.</li>
+              <li>Đăng vượt quá 4 tin tuyển dụng trong vòng 24 giờ.</li>
+              <li>Nội dung chứa từ khóa nghi vấn (đặt cọc, thu phí ứng tuyển, việc nhẹ lương cao...).</li>
+              <li>Tin từng bị Admin từ chối khi chỉnh sửa lại hoặc nhận từ 2 báo cáo vi phạm trở lên.</li>
+            </ul>
+          </div>
         </div>
 
-        <div class="d-flex justify-between mt-4">
+        <div class="d-flex justify-between mt-4" style="gap: 10px; flex-wrap: wrap;">
           <button type="button" class="btn btn-secondary" onclick="closeAppModal()">Hủy</button>
-          <button type="submit" class="btn btn-primary" id="saveJobBtn">
-            <i class="fa-solid fa-paper-plane"></i> ${job ? 'Lưu thay đổi' : 'Tạo tin tuyển dụng'}
-          </button>
+          <div class="d-flex gap-2" style="flex-wrap: wrap;">
+            ${(!job || job.status === 'DRAFT') ? `
+              <button type="submit" class="btn btn-outline" id="saveDraftJobBtn" data-publish="false">
+                <i class="fa-regular fa-file-lines"></i> Lưu bản nháp
+              </button>
+            ` : ""}
+            <button type="submit" class="btn btn-primary" id="saveJobBtn" data-publish="true">
+              <i class="fa-solid fa-paper-plane"></i> ${(!job || job.status === 'DRAFT') ? 'Đăng tin ngay' : 'Lưu thay đổi'}
+            </button>
+          </div>
         </div>
       </form>
     `,
     "720px"
   );
 
-  document.getElementById("recruiterJobForm").addEventListener("submit", async (e) => {
+  const jobFormEl = document.getElementById("recruiterJobForm");
+  const titleInputEl = jobFormEl?.querySelector('input[name="title"]');
+  const categorySelectEl = jobFormEl?.querySelector('select[name="category_id"]');
+  if (categorySelectEl && titleInputEl) {
+    categorySelectEl.addEventListener("change", () => {
+      titleInputEl.placeholder = getJobTitlePlaceholder(categorySelectEl.value);
+    });
+  }
+
+  const togglePolicyBtn = document.getElementById("toggleJobPolicyBtn");
+  const policyBox = document.getElementById("jobModerationPolicyBox");
+  if (togglePolicyBtn && policyBox) {
+    togglePolicyBtn.addEventListener("click", () => {
+      const isHidden = policyBox.classList.toggle("hidden");
+      togglePolicyBtn.textContent = isHidden ? "Xem quy định kiểm duyệt" : "Ẩn quy định";
+    });
+  }
+
+  let clickedPublish = true;
+  const btn = document.getElementById("saveJobBtn");
+  const draftBtn = document.getElementById("saveDraftJobBtn");
+  btn?.addEventListener("click", () => { clickedPublish = true; });
+  draftBtn?.addEventListener("click", () => { clickedPublish = false; });
+
+  jobFormEl.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target;
     const msgEl = document.getElementById("jobModalMsg");
-    const btn = document.getElementById("saveJobBtn");
+    const submitForReview = e.submitter?.dataset?.publish !== undefined
+      ? e.submitter.dataset.publish !== "false"
+      : clickedPublish;
 
     const payload = {
       title: f.title.value.trim(),
@@ -631,38 +707,78 @@ async function openRecruiterJobModal(jobId = null) {
       deadline: f.deadline.value,
       description: f.description.value.trim(),
       benefits: f.benefits.value.trim() || null,
-      submit_for_review: f.submit_for_review.checked,
+      submit_for_review: submitForReview,
     };
 
-    btn.disabled = true;
+    if (btn) btn.disabled = true;
+    if (draftBtn) draftBtn.disabled = true;
     try {
+      let savedJob;
       if (job) {
-        await api(`/api/recruiter/jobs/${job.id}`, { method: "PUT", body: JSON.stringify(payload) });
+        savedJob = await api(`/api/recruiter/jobs/${job.id}`, { method: "PUT", body: JSON.stringify(payload) });
       } else {
-        await api("/api/recruiter/jobs", { method: "POST", body: JSON.stringify(payload) });
+        savedJob = await api("/api/recruiter/jobs", { method: "POST", body: JSON.stringify(payload) });
       }
+
+      if (savedJob?.status === "APPROVED") {
+        recruiterJobFlash = {
+          type: "success",
+          text: job
+            ? "Đã cập nhật tin tuyển dụng và hiển thị công khai trên trang Việc làm!"
+            : "Đăng tin thành công và đã hiển thị công khai trên trang Việc làm!",
+        };
+      } else if (savedJob?.status === "PENDING") {
+        recruiterJobFlash = {
+          type: "warning",
+          text: savedJob.moderation_note
+            ? `Tin đã chuyển vào hàng chờ Admin duyệt (${savedJob.moderation_note}).`
+            : "Tin đã chuyển vào hàng chờ Admin kiểm duyệt.",
+        };
+      } else if (savedJob?.status === "DRAFT") {
+        recruiterJobFlash = {
+          type: "success",
+          text: "Đã lưu bản nháp tin tuyển dụng.",
+        };
+      }
+
       closeAppModal();
       switchTab("manage-jobs");
     } catch (err) {
       showMessage(msgEl, err.message, false);
-      btn.disabled = false;
+      if (btn) btn.disabled = false;
+      if (draftBtn) draftBtn.disabled = false;
     }
   });
 }
 
 async function changeRecruiterJobStatus(jobId, newStatus) {
   const labels = {
-    PENDING: "gửi tin này cho Admin duyệt",
+    PENDING: "gửi lại tin này cho Admin duyệt",
     HIDDEN: "tạm ẩn tin này khỏi trang tìm việc",
-    APPROVED: "hiển thị lại tin này",
+    APPROVED: "đăng / hiển thị tin tuyển dụng này",
     CLOSED: "đóng tin tuyển dụng này (không thể mở sửa lại)",
   };
   if (!confirm(`Bạn chắc chắn muốn ${labels[newStatus] || newStatus}?`)) return;
   try {
-    await api(`/api/recruiter/jobs/${jobId}/status`, {
+    const updatedJob = await api(`/api/recruiter/jobs/${jobId}/status`, {
       method: "PATCH",
       body: JSON.stringify({ status: newStatus }),
     });
+    if (newStatus === "APPROVED" || newStatus === "PENDING") {
+      if (updatedJob?.status === "APPROVED") {
+        recruiterJobFlash = {
+          type: "success",
+          text: "Tin tuyển dụng đã được đăng hiển thị công khai!",
+        };
+      } else if (updatedJob?.status === "PENDING") {
+        recruiterJobFlash = {
+          type: "warning",
+          text: updatedJob.moderation_note
+            ? `Tin đã chuyển vào hàng chờ Admin kiểm duyệt (${updatedJob.moderation_note}).`
+            : "Tin đã chuyển vào hàng chờ Admin kiểm duyệt.",
+        };
+      }
+    }
     switchTab("manage-jobs");
   } catch (err) {
     alert(err.message);
@@ -841,8 +957,14 @@ function renderRecruiterApplicationsTable(container) {
     { val: "WITHDRAWN", label: "Ứng viên đã rút" },
   ];
 
+  const flashHtml = recruiterJobFlash
+    ? `<div class="msg ${recruiterJobFlash.type === "warning" ? "" : "ok"}" style="display:flex; margin-bottom:14px;${recruiterJobFlash.type === "warning" ? " background:var(--warning-bg); color:var(--warning); border:1px solid var(--warning);" : ""}"><i class="fa-solid ${recruiterJobFlash.type === "warning" ? "fa-shield-halved" : "fa-circle-check"}"></i> <span>${escapeHtml(recruiterJobFlash.text)}</span></div>`
+    : "";
+  recruiterJobFlash = null;
+
   container.innerHTML = `
     <div class="card">
+      ${flashHtml}
       <div class="filter-bar">
         <div class="d-flex align-center gap-3" style="flex-wrap: wrap;">
           <div class="d-flex align-center gap-2">

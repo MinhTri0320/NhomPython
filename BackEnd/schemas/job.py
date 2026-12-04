@@ -234,6 +234,7 @@ class JobOut(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
     rejection_reason: str | None = None
+    moderation_note: str | None = None
     positions: list[JobPositionOut] = []
     requirements: list[JobRequirementOut] = []
     moderations: list[JobModerationOut] = []
@@ -241,9 +242,13 @@ class JobOut(BaseModel):
     @classmethod
     def from_job(cls, job, include_moderations: bool = False) -> "JobOut":
         latest_reject = None
+        latest_pending = None
         for m in job.moderations:
-            if m.status == "REJECTED" and m.reason:
+            if latest_reject is None and m.status == "REJECTED" and m.reason:
                 latest_reject = m.reason
+            if latest_pending is None and m.status == "PENDING" and m.reason:
+                latest_pending = m.reason
+            if latest_reject is not None and latest_pending is not None:
                 break
         return cls(
             id=job.id,
@@ -272,6 +277,7 @@ class JobOut(BaseModel):
             created_at=job.created_at,
             updated_at=job.updated_at,
             rejection_reason=latest_reject if job.status == "REJECTED" else None,
+            moderation_note=latest_pending if job.status == "PENDING" else None,
             positions=[JobPositionOut.model_validate(p) for p in job.positions],
             requirements=[JobRequirementOut.model_validate(r) for r in job.requirements],
             moderations=[JobModerationOut.model_validate(m) for m in job.moderations] if include_moderations else [],

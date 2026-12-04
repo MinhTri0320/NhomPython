@@ -5,7 +5,7 @@ import unittest
 import zipfile
 
 from pydantic import ValidationError
-from sqlalchemy import BigInteger, create_engine
+from sqlalchemy import BigInteger, create_engine, select
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
 
@@ -24,6 +24,7 @@ from models.notification import Notification
 from models.role import ADMIN, CANDIDATE, RECRUITER, Role
 from models.token import RefreshToken
 from models.user import User
+from schemas.job import JobCreateIn, JobModerateIn, JobOut, JobUpdateIn
 from schemas.sprint4 import (
     AdminJobStatusIn,
     AdminUserRoleIn,
@@ -31,8 +32,9 @@ from schemas.sprint4 import (
     JobReportCreateIn,
     JobReportHandleIn,
 )
-from services import adminService, exportService, jobService, notificationService, statsService
+from services import adminService, exportService, jobService, notificationService, statsService, tokenService
 from services.errors import AppError
+from services.security import verify_password
 
 
 class Sprint4SchemaAndExportTest(unittest.TestCase):
@@ -327,6 +329,119 @@ class Sprint4ServiceIntegrationTest(unittest.TestCase):
         self.assertEqual(closed_job.status, "CLOSED")
         jobService.admin_delete_job(self.db, self.admin, self.job.id)
         self.assertIsNone(self.db.get(Job, self.job.id))
+
+    def test_forgot_and_reset_password_direct_token(self):
+        # Email không tồn tại -> ném AppError(404)
+        with self.assertRaises(AppError) as ctx:
+            tokenService.request_password_reset(self.db, "khongtontai@example.com")
+        self.assertEqual(ctx.exception.status_code, 404)
+
+        # Email hợp lệ -> trả về chuỗi token trực tiếp
+        raw_token = tokenService.request_password_reset(self.db, self.candidate.email)
+        self.assertTrue(isinstance(raw_token, str) and len(raw_token) > 10)
+
+        # Đặt lại mật khẩu bằng token -> thành công
+        tokenService.reset_password(self.db, raw_token, "NewPass@123")
+        self.db.refresh(self.candidate)
+        self.assertTrue(verify_password("NewPass@123", self.candidate.password_hash))
+
+        # Dùng lại cùng token lần thứ 2 -> báo lỗi (chỉ dùng 1 lần)
+        with self.assertRaises(AppError) as ctx2:
+            tokenService.reset_password(self.db, raw_token, "AnotherPass@123")
+        self.assertEqual(ctx2.exception.status_code, 400)
+
+    def test_risk_based_auto_moderation_four_rules(self):
+        rec_role = self.db.scalar(select(Role).where(Role.code == RECRUITER))
+        cand_role = self.db.scalar(select(Role).where(Role.code == CANDIDATE))
+        rec2 = User(role_id=rec_role.id, email="rec2@test.com", password_hash="x", full_name="Recruiter 2", is_active=True)
+        rec3 = User(role_id=rec_role.id, email="rec3@test.com", password_hash="x", full_name="Recruiter 3", is_active=True)
+        cand2 = User(role_id=cand_role.id, email="cand2@test.com", password_hash="x", full_name="Candidate 2", is_active=True)
+        self.db.add_all([rec2, rec3, cand2])
+        self.db.commit()
+
+        deadline = date.today() + timedelta(days=30)
+
+        def make_job(owner, title, desc="Phát triển hệ thống phần mềm doanh nghiệp bằng Python và SQL."):
+            return jobService.create_job(
+                self.db,
+                owner,
+                JobCreateIn(
+                    title=title,
+                    category_id=self.cat.id,
+                    location_id=self.loc.id,
+                    description=desc,
+                    deadline=deadline,
+                    submit_for_review=True,
+                ),
+            )
+
+        # Tin sạch lần 1 & lần 2 (trùng tiêu đề nhưng <= 2 lần) -> tự động APPROVED
+        j1 = make_job(rec2, "Kỹ sư Backend FastAPI", "Xây dựng REST API hiệu năng cao với FastAPI và MySQL.")
+        j2 = make_job(rec2, "  kỹ sư backend fastapi  ", "Phát triển microservice và tối ưu truy vấn cơ sở dữ liệu.")
+        self.assertEqual(j1.status, "APPROVED")
+        self.assertIsNotNone(j1.published_at)
+        self.assertEqual(j2.status, "APPROVED")
+
+        # Quy tắc 1: Tin thứ 3 trùng tiêu đề -> tự động PENDING kèm lý do & thông báo Admin
+        j3 = make_job(rec2, "Kỹ sư Backend FastAPI", "Mô tả hoàn toàn mới nhưng tiêu đề đã lặp quá 2 lần.")
+        self.assertEqual(j3.status, "PENDING")
+        j3_out = JobOut.from_job(j3, include_moderations=True)
+        self.assertIn("trùng lặp quá 2 lần", j3_out.moderation_note or "")
+
+        # Quy tắc 3: Chứa từ khóa nhạy cảm -> tự động PENDING
+        j_kw = make_job(
+            rec2,
+            "Nhân viên bán thời gian",
+            "Công việc nhẹ lương cao tại nhà, yêu cầu đặt cọc giữ chỗ trước khi nhận việc.",
+        )
+        self.assertEqual(j_kw.status, "PENDING")
+        j_kw_out = JobOut.from_job(j_kw, include_moderations=True)
+        self.assertIn("từ khóa nhạy cảm", j_kw_out.moderation_note or "")
+
+        # Quy tắc 2: Đăng quá 4 tin trong 24h (tiêu đề khác nhau) -> tin thứ 5 tự động PENDING
+        for idx in range(1, 5):
+            clean_job = make_job(
+                rec3,
+                f"Chuyên viên phân tích dữ liệu #{idx}",
+                f"Phân tích báo cáo dữ liệu kinh doanh định kỳ cho dự án số {idx}.",
+            )
+            self.assertEqual(clean_job.status, "APPROVED")
+        j_rate = make_job(
+            rec3,
+            "Chuyên viên phân tích dữ liệu #5",
+            "Tin thứ 5 trong cùng 24 giờ cho dự án phân tích kinh doanh.",
+        )
+        self.assertEqual(j_rate.status, "PENDING")
+        j_rate_out = JobOut.from_job(j_rate, include_moderations=True)
+        self.assertIn("24 giờ", j_rate_out.moderation_note or "")
+
+        # Quy tắc 4a: Tin bị Admin từ chối, sau đó NTD sửa nội dung sạch -> vẫn phải vào PENDING chờ duyệt lại
+        jobService.moderate_job(self.db, self.admin, j_kw.id, JobModerateIn(status="REJECTED", reason="Nội dung vi phạm"))
+        edited_after_reject = jobService.update_job(
+            self.db,
+            rec2,
+            j_kw.id,
+            JobUpdateIn(
+                title="Nhân viên hỗ trợ văn phòng",
+                category_id=self.cat.id,
+                location_id=self.loc.id,
+                description="Hỗ trợ nhập liệu và tiếp nhận hồ sơ ứng viên tại văn phòng công ty.",
+                deadline=deadline,
+                submit_for_review=True,
+            ),
+        )
+        self.assertEqual(edited_after_reject.status, "PENDING")
+        self.assertIn("từng bị từ chối", JobOut.from_job(edited_after_reject).moderation_note or "")
+
+        # Quy tắc 4b: Tin APPROVED nhận 1 báo cáo -> vẫn APPROVED; nhận báo cáo thứ 2 -> tự động tạm giữ về PENDING
+        adminService.create_job_report(self.db, self.candidate, j1.id, JobReportCreateIn(reason="Thông tin chưa rõ ràng"))
+        self.db.refresh(j1)
+        self.assertEqual(j1.status, "APPROVED")
+
+        adminService.create_job_report(self.db, cand2, j1.id, JobReportCreateIn(reason="Dấu hiệu thu phí ứng tuyển"))
+        self.db.refresh(j1)
+        self.assertEqual(j1.status, "PENDING")
+        self.assertIn("2 báo cáo vi phạm", JobOut.from_job(j1).moderation_note or "")
 
 
 if __name__ == "__main__":
