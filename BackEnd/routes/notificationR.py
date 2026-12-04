@@ -16,12 +16,16 @@ router = APIRouter(prefix="/api/notifications", tags=["Thông báo & Cảnh báo
 @router.get("", response_model=NotificationListOut)
 def list_my_notifications(
     unread_only: bool = False,
-    limit: int = Query(default=30, ge=1, le=100),
+    limit: int = Query(default=30, ge=1, le=500),
+    keyword: str | None = Query(default=None, max_length=200),
+    show_all: bool = False,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     """Lấy danh sách thông báo của người dùng đang đăng nhập."""
-    items, unread_count, total = notificationService.list_notifications(db, user, unread_only, limit)
+    items, unread_count, total = notificationService.list_notifications(
+        db, user, unread_only=unread_only, limit=limit, keyword=keyword, show_all=show_all
+    )
     return NotificationListOut(
         items=[NotificationOut.from_notification(n) for n in items],
         unread_count=unread_count,

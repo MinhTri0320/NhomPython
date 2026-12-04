@@ -20,6 +20,7 @@ from models.application import Application
 from models.catalog import Category, Location
 from models.company import Company
 from models.job import Job
+from models.notification import Notification
 from models.role import ADMIN, CANDIDATE, RECRUITER, Role
 from models.token import RefreshToken
 from models.user import User
@@ -164,6 +165,73 @@ class Sprint4ServiceIntegrationTest(unittest.TestCase):
         marked = notificationService.mark_all_read(self.db, self.recruiter)
         self.assertEqual(marked, 1)
         self.assertEqual(notificationService.get_unread_count(self.db, self.recruiter), 0)
+
+    def test_notification_search_and_show_all(self):
+        base_time = datetime.now() - timedelta(days=10)
+        n1 = Notification(
+            user_id=self.candidate.id,
+            type="APPLICATION_STATUS",
+            title="Hồ sơ đã được tiếp nhận",
+            content="Công ty ABC đã nhận hồ sơ của bạn.",
+            is_read=True,
+            created_at=base_time,
+        )
+        n2 = Notification(
+            user_id=self.candidate.id,
+            type="APPLICATION_STATUS",
+            title="Cập nhật trạng thái hồ sơ",
+            content="Bạn được mời phỏng vấn vị trí Python Backend.",
+            is_read=False,
+            created_at=base_time + timedelta(days=2),
+        )
+        n3 = Notification(
+            user_id=self.candidate.id,
+            type="SYSTEM",
+            title="Thông báo bảo trì hệ thống",
+            content="Hệ thống nâng cấp vào cuối tuần.",
+            is_read=False,
+            created_at=base_time + timedelta(days=5),
+        )
+        n4 = Notification(
+            user_id=self.candidate.id,
+            type="APPLICATION_STATUS",
+            title="Lịch phỏng vấn vòng 2",
+            content="Vui lòng xác nhận tham gia đúng giờ.",
+            is_read=True,
+            created_at=base_time + timedelta(days=8),
+        )
+        self.db.add_all([n1, n2, n3, n4])
+        self.db.commit()
+
+        # Giới hạn limit=2 chỉ trả 2 thông báo mới nhất nhưng total vẫn là 4
+        items_limited, unread, total = notificationService.list_notifications(self.db, self.candidate, limit=2)
+        self.assertEqual(len(items_limited), 2)
+        self.assertEqual([i.id for i in items_limited], [n4.id, n3.id])
+        self.assertEqual(total, 4)
+        self.assertEqual(unread, 2)
+
+        # show_all=True bỏ qua limit, trả đầy đủ từ trước đến nay
+        items_all, _, total_all = notificationService.list_notifications(
+            self.db, self.candidate, limit=2, show_all=True
+        )
+        self.assertEqual(len(items_all), 4)
+        self.assertEqual([i.id for i in items_all], [n4.id, n3.id, n2.id, n1.id])
+        self.assertEqual(total_all, 4)
+
+        # Tìm kiếm theo từ khóa khớp cả tiêu đề (n4) và nội dung (n2)
+        items_kw, unread_kw, total_kw = notificationService.list_notifications(
+            self.db, self.candidate, keyword="phỏng vấn", show_all=True
+        )
+        self.assertEqual([i.id for i in items_kw], [n4.id, n2.id])
+        self.assertEqual(total_kw, 2)
+        self.assertEqual(unread_kw, 2)
+
+        # Kết hợp unread_only=True và keyword
+        items_unread_kw, _, total_unread_kw = notificationService.list_notifications(
+            self.db, self.candidate, unread_only=True, keyword="phỏng vấn", show_all=True
+        )
+        self.assertEqual([i.id for i in items_unread_kw], [n2.id])
+        self.assertEqual(total_unread_kw, 1)
 
     def test_recruiter_and_admin_dashboard_and_export(self):
         rec_dash = statsService.get_recruiter_dashboard(self.db, self.recruiter)

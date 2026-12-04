@@ -1,7 +1,7 @@
 """Nghiệp vụ thông báo và cảnh báo tự động (TRIS-99, TRIS-103, TRIS-107, TRIS-111)."""
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from models.application import Application
@@ -149,19 +149,37 @@ def generate_all_alerts(db: Session) -> int:
 
 
 def list_notifications(
-    db: Session, user: User, unread_only: bool = False, limit: int = 30
+    db: Session,
+    user: User,
+    unread_only: bool = False,
+    limit: int | None = 30,
+    keyword: str | None = None,
+    show_all: bool = False,
 ) -> tuple[list[Notification], int, int]:
-    """Lấy danh sách thông báo của người dùng hiện tại."""
+    """Lấy danh sách thông báo của người dùng hiện tại (hỗ trợ tìm kiếm và xem toàn bộ)."""
+    conditions = [Notification.user_id == user.id]
+    if unread_only:
+        conditions.append(Notification.is_read.is_(False))
+    if keyword and keyword.strip():
+        kw = f"%{keyword.strip()}%"
+        conditions.append(
+            or_(
+                Notification.title.ilike(kw),
+                Notification.content.ilike(kw),
+            )
+        )
+
     stmt = (
         select(Notification)
-        .where(Notification.user_id == user.id)
+        .where(*conditions)
         .order_by(Notification.created_at.desc(), Notification.id.desc())
     )
-    if unread_only:
-        stmt = stmt.where(Notification.is_read.is_(False))
-    items = list(db.scalars(stmt.limit(limit)).all())
+    if not show_all and limit is not None:
+        stmt = stmt.limit(limit)
+
+    items = list(db.scalars(stmt).all())
     unread_count = get_unread_count(db, user)
-    total = db.scalar(select(func.count(Notification.id)).where(Notification.user_id == user.id)) or 0
+    total = db.scalar(select(func.count(Notification.id)).where(*conditions)) or 0
     return items, unread_count, total
 
 

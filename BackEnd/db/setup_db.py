@@ -56,6 +56,7 @@ def main():
     conn.close()
     print(f"Xong. Admin: {settings.ADMIN_EMAIL} / {settings.ADMIN_PASSWORD}  (nhớ đổi mật khẩu khi dùng thật)")
     print("Chạy BackEnd: uvicorn app:app --reload")
+    print("Thêm dữ liệu việc làm mẫu (tùy chọn): python db/seed_jobs.py")
 
 
 if __name__ == "__main__":
