@@ -20,6 +20,7 @@ function renderNavbarAuth() {
     const initial = (user.full_name || "U").charAt(0).toUpperCase();
 
     authContainer.innerHTML = `
+      <div id="navNotificationBellWrap"></div>
       <div class="user-menu" id="userMenuToggle">
         <div class="user-avatar">${initial}</div>
         <div style="line-height: 1.2;">
@@ -55,6 +56,10 @@ function renderNavbarAuth() {
       e.preventDefault();
       logout();
     });
+
+    if (typeof initNotificationCenter === "function") {
+      initNotificationCenter("navNotificationBellWrap");
+    }
   } else {
     authContainer.innerHTML = `
       <a href="login.html" class="btn btn-secondary btn-sm">

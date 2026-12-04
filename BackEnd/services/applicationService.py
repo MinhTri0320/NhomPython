@@ -11,7 +11,7 @@ from models.candidateResume import CandidateCV
 from models.job import Job
 from models.user import User
 from schemas.application import ApplicationCreateIn, ApplicationStatusUpdateIn
-from services import companyService, fileService
+from services import companyService, fileService, notificationService
 from services.errors import AppError
 
 WITHDRAWABLE_STATUSES = {"SUBMITTED", "VIEWED", "INTERVIEW"}
@@ -42,6 +42,17 @@ def _mark_viewed_if_submitted(db: Session, app: Application, recruiter: User) ->
             changed_by=recruiter.id,
             note="Nhà tuyển dụng đã xem hồ sơ",
         ))
+        job_title = app.job.title if app.job else f"Tin #{app.job_id}"
+        comp_name = app.job.company.name if app.job and app.job.company else "Nhà tuyển dụng"
+        notificationService.create_notification(
+            db,
+            user_id=app.candidate_id,
+            noti_type="APPLICATION_STATUS",
+            title=f"Hồ sơ của bạn đã được xem: {job_title}",
+            content=f"{comp_name} đã xem hồ sơ ứng tuyển của bạn cho vị trí '{job_title}'.",
+            ref_type="APPLICATION",
+            ref_id=app.id,
+        )
         db.commit()
         db.refresh(app)
 
@@ -86,6 +97,16 @@ def apply_to_job(db: Session, candidate: User, data: ApplicationCreateIn) -> App
             changed_by=candidate.id,
             note="Ứng viên nộp lại hồ sơ",
         ))
+        if job.company:
+            notificationService.create_notification(
+                db,
+                user_id=job.company.owner_id,
+                noti_type="NEW_APPLICATION",
+                title=f"Hồ sơ mới: {job.title}",
+                content=f"Ứng viên {candidate.full_name} vừa nộp lại hồ sơ vào vị trí '{job.title}'.",
+                ref_type="APPLICATION",
+                ref_id=existing.id,
+            )
         db.commit()
         db.refresh(existing)
         if old_snap and old_snap != snapshot_path:
@@ -109,6 +130,16 @@ def apply_to_job(db: Session, candidate: User, data: ApplicationCreateIn) -> App
         changed_by=candidate.id,
         note="Ứng viên nộp hồ sơ",
     ))
+    if job.company:
+        notificationService.create_notification(
+            db,
+            user_id=job.company.owner_id,
+            noti_type="NEW_APPLICATION",
+            title=f"Hồ sơ mới: {job.title}",
+            content=f"Ứng viên {candidate.full_name} vừa ứng tuyển vào vị trí '{job.title}'.",
+            ref_type="APPLICATION",
+            ref_id=app.id,
+        )
     db.commit()
     db.refresh(app)
     return app
@@ -241,6 +272,22 @@ def update_application_status(
         changed_by=recruiter.id,
         note=history_note,
     ))
+    if old_status != data.status:
+        status_label = notificationService.STATUS_LABELS_VI.get(data.status, data.status)
+        job_title = app.job.title if app.job else f"Tin #{app.job_id}"
+        comp_name = app.job.company.name if app.job and app.job.company else "Nhà tuyển dụng"
+        detail_msg = f"{comp_name} đã cập nhật trạng thái đơn '{job_title}' sang: {status_label}."
+        if history_note:
+            detail_msg += f" Ghi chú: {history_note}"
+        notificationService.create_notification(
+            db,
+            user_id=app.candidate_id,
+            noti_type="APPLICATION_STATUS",
+            title=f"Cập nhật trạng thái hồ sơ: {status_label}",
+            content=detail_msg,
+            ref_type="APPLICATION",
+            ref_id=app.id,
+        )
     db.commit()
     db.refresh(app)
     profile = db.scalar(select(CandidateProfile).where(CandidateProfile.user_id == app.candidate_id))

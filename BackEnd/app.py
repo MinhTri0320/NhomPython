@@ -21,6 +21,8 @@ from routes import (
     forgotPasswordR,
     jobR,
     loginR,
+    notificationR,
+    recruiterStatsR,
     registerR,
     verifyEmailR,
 )
@@ -56,6 +58,8 @@ app.include_router(candidateR.router)
 app.include_router(companyR.router)
 app.include_router(jobR.router)
 app.include_router(applicationR.router)
+app.include_router(notificationR.router)
+app.include_router(recruiterStatsR.router)
 
 
 @app.get("/", tags=["Hệ thống"])

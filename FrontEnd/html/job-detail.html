@@ -90,6 +90,7 @@
   </footer>
 
   <script src="../js/api.js"></script>
+  <script src="../js/notifications.js"></script>
   <script src="../js/navbar.js"></script>
   <script>
     let currentJob = null;
@@ -165,7 +166,12 @@
                 <div style="font-size: 1.05rem; color: var(--text-muted); font-weight: 500;">${escapeHtml(currentJob.company_name)}</div>
               </div>
             </div>
-            <div>${applyActionHtml}</div>
+            <div class="d-flex align-center gap-2" style="flex-wrap: wrap;">
+              ${applyActionHtml}
+              <button type="button" class="btn btn-secondary btn-sm" onclick="reportCurrentJob()" title="Báo cáo tin tuyển dụng vi phạm">
+                <i class="fa-regular fa-flag" style="color: var(--danger);"></i> Báo cáo vi phạm
+              </button>
+            </div>
           </div>
 
           <div class="job-details" style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 0.95rem;">
@@ -318,6 +324,28 @@
         btn.innerHTML = orig;
       }
     });
+
+    async function reportCurrentJob() {
+      if (!getToken()) {
+        alert("Vui lòng đăng nhập để báo cáo tin tuyển dụng vi phạm!");
+        window.location.href = "login.html";
+        return;
+      }
+      const reason = prompt("Nhập lý do báo cáo tin tuyển dụng vi phạm (tối thiểu 5 ký tự):");
+      if (!reason || reason.trim().length < 5) {
+        if (reason !== null) alert("Lý do báo cáo phải có ít nhất 5 ký tự.");
+        return;
+      }
+      try {
+        await api(`/api/jobs/${currentJob.id}/report`, {
+          method: "POST",
+          body: JSON.stringify({ reason: reason.trim() }),
+        });
+        showMessage(document.getElementById("jobDetailMsg"), "Đã gửi báo cáo vi phạm tới Admin. Cảm ơn bạn đã phản hồi!", true);
+      } catch (err) {
+        showMessage(document.getElementById("jobDetailMsg"), err.message, false);
+      }
+    }
   </script>
 </body>
 </html>

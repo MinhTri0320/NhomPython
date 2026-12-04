@@ -16,7 +16,7 @@ from schemas.job import (
     JobRequirementIn,
     JobUpdateIn,
 )
-from services import companyService
+from services import companyService, notificationService
 from services.errors import AppError
 
 
@@ -364,6 +364,28 @@ def moderate_job(db: Session, admin: User, job_id: int, data: JobModerateIn) -> 
         reason=data.reason,
         reviewed_at=now,
     ))
+    if job.company:
+        is_ok = data.status == "APPROVED"
+        noti_type = "JOB_APPROVED" if is_ok else "JOB_REJECTED"
+        title = (
+            f"Tin tuyển dụng đã được duyệt: {job.title}"
+            if is_ok
+            else f"Tin tuyển dụng bị từ chối: {job.title}"
+        )
+        content = (
+            f"Tin '{job.title}' đã được Admin phê duyệt và hiển thị công khai."
+            if is_ok
+            else f"Tin '{job.title}' bị từ chối. Lý do: {data.reason or 'Không đạt tiêu chuẩn'}"
+        )
+        notificationService.create_notification(
+            db,
+            user_id=job.company.owner_id,
+            noti_type=noti_type,
+            title=title,
+            content=content,
+            ref_type="JOB",
+            ref_id=job.id,
+        )
     db.commit()
     db.refresh(job)
     return job

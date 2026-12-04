@@ -92,112 +92,209 @@ async function renderRecruiterViews(tabId, container, title, subtitle, actions) 
     return;
   }
 
-  // Overview
-  title.textContent = "Tổng quan Nhà tuyển dụng";
-  subtitle.textContent = "Theo dõi các tin tuyển dụng của công ty và hồ sơ ứng viên gửi về";
+  // Overview (Sprint 4: TRIS-115, 103, 107, 123)
+  title.textContent = "Dashboard Nhà tuyển dụng";
+  subtitle.textContent = "Thống kê hiệu quả tuyển dụng, cảnh báo hạn tin & hồ sơ quá hạn";
   actions.innerHTML = `
-    <button class="btn btn-primary btn-sm" onclick="openRecruiterJobModal()">
-      <i class="fa-solid fa-plus"></i> Đăng tin mới
-    </button>
+    <div class="d-flex gap-2" style="flex-wrap: wrap;">
+      <button class="btn btn-secondary btn-sm" onclick="exportRecruiterReport('excel')">
+        <i class="fa-solid fa-file-excel" style="color: var(--success);"></i> Xuất Excel
+      </button>
+      <button class="btn btn-secondary btn-sm" onclick="exportRecruiterReport('pdf')">
+        <i class="fa-solid fa-file-pdf" style="color: var(--danger);"></i> Xuất PDF
+      </button>
+      <button class="btn btn-primary btn-sm" onclick="openRecruiterJobModal()">
+        <i class="fa-solid fa-plus"></i> Đăng tin mới
+      </button>
+    </div>
   `;
 
-  container.innerHTML = `<div class="card text-center" style="padding: 36px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải tổng quan...</div>`;
+  container.innerHTML = `<div class="card text-center" style="padding: 36px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải thống kê tuyển dụng...</div>`;
 
+  let dash = null;
+  let company = null;
   try {
-    const [jobs, company, apps] = await Promise.all([
-      api("/api/recruiter/jobs"),
+    [dash, company] = await Promise.all([
+      api("/api/recruiter/dashboard"),
       api("/api/company/me"),
-      api("/api/recruiter/applications"),
     ]);
-    recruiterJobs = jobs;
     recruiterCompany = company;
-    recruiterAppsCache = apps;
+    if (typeof refreshUnreadCount === "function") refreshUnreadCount();
   } catch (err) {
     container.innerHTML = `<div class="msg error" style="display:flex;">Không tải được dữ liệu: ${escapeHtml(err.message)}</div>`;
     return;
   }
 
-  const total = recruiterJobs.length;
-  const approved = recruiterJobs.filter((j) => j.status === "APPROVED").length;
-  const pending = recruiterJobs.filter((j) => j.status === "PENDING").length;
-  const totalApps = recruiterAppsCache.filter((a) => a.status !== "WITHDRAWN").length;
-  const pendingApps = recruiterAppsCache.filter((a) => ["SUBMITTED", "VIEWED"].includes(a.status)).length;
-
-  const today = new Date();
-  const nearDeadlineJobs = recruiterJobs.filter((j) => {
-    if (j.status !== "APPROVED" || !j.deadline) return false;
-    const diffDays = (new Date(j.deadline) - today) / (1000 * 60 * 60 * 24);
-    return diffDays >= 0 && diffDays <= 7;
-  });
+  const maxFunnel = Math.max(
+    1,
+    dash.cnt_submitted,
+    dash.cnt_viewed,
+    dash.cnt_interview,
+    dash.cnt_hired,
+    dash.cnt_rejected
+  );
+  const funnelRows = [
+    { label: "Đã nộp (SUBMITTED)", val: dash.cnt_submitted, cls: "blue" },
+    { label: "Đã xem (VIEWED)", val: dash.cnt_viewed, cls: "yellow" },
+    { label: "Mời phỏng vấn (INTERVIEW)", val: dash.cnt_interview, cls: "blue" },
+    { label: "Trúng tuyển (HIRED)", val: dash.cnt_hired, cls: "green" },
+    { label: "Từ chối (REJECTED)", val: dash.cnt_rejected, cls: "red" },
+  ];
 
   container.innerHTML = `
     <div class="stat-grid">
       <div class="stat-card">
         <div class="stat-icon blue"><i class="fa-solid fa-bullhorn"></i></div>
         <div>
-          <div class="stat-val">${approved} / ${total}</div>
-          <div class="stat-lbl">Tin đang hiển thị</div>
+          <div class="stat-val">${dash.active_jobs} / ${dash.total_jobs}</div>
+          <div class="stat-lbl">Tin đang hiển thị (${dash.pending_jobs} chờ duyệt)</div>
         </div>
       </div>
       <div class="stat-card">
         <div class="stat-icon green"><i class="fa-solid fa-users"></i></div>
         <div>
-          <div class="stat-val">${totalApps}</div>
-          <div class="stat-lbl">Hồ sơ đã nhận</div>
+          <div class="stat-val">${dash.total_applications}</div>
+          <div class="stat-lbl">Tổng hồ sơ ứng tuyển</div>
         </div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon yellow"><i class="fa-solid fa-hourglass-half"></i></div>
+        <div class="stat-icon yellow"><i class="fa-solid fa-eye"></i></div>
         <div>
-          <div class="stat-val">${pendingApps}</div>
-          <div class="stat-lbl">Hồ sơ chờ xử lý</div>
+          <div class="stat-val">${dash.total_views}</div>
+          <div class="stat-lbl">Tổng lượt xem tin</div>
         </div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon red"><i class="fa-solid fa-clock"></i></div>
+        <div class="stat-icon red"><i class="fa-solid fa-award"></i></div>
         <div>
-          <div class="stat-val">${pending}</div>
-          <div class="stat-lbl">Tin chờ Admin duyệt</div>
+          <div class="stat-val">${dash.hired_rate_pct}%</div>
+          <div class="stat-lbl">Tỷ lệ trúng tuyển (${dash.cnt_hired} UV)</div>
         </div>
       </div>
     </div>
 
-    ${nearDeadlineJobs.length > 0 ? `
-      <div class="notice-box">
-        <div class="d-flex align-center gap-2">
-          <i class="fa-solid fa-circle-exclamation"></i>
-          <div><strong>Cảnh báo sắp hết hạn:</strong> Bạn có ${nearDeadlineJobs.length} tin đang hiển thị sẽ hết hạn trong vòng 7 ngày tới (${escapeHtml(nearDeadlineJobs[0].title)}).</div>
+    ${(dash.expiring_soon.length > 0 || dash.overdue_applications.length > 0) ? `
+      <div class="alert-grid-2">
+        <div class="card" style="margin-bottom: 0; border-color: ${dash.expiring_soon.length ? 'var(--warning-border)' : 'var(--border)'};">
+          <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-calendar-xmark" style="color: var(--warning);"></i> Tin sắp hết hạn (&le; 7 ngày)</div>
+            <span class="badge badge-warning">${dash.expiring_soon.length}</span>
+          </div>
+          ${dash.expiring_soon.length === 0
+            ? `<p style="color: var(--text-muted); font-size: 0.88rem;">Không có tin nào sắp hết hạn trong 7 ngày tới.</p>`
+            : `<div style="display:flex; flex-direction:column; gap:8px;">
+                ${dash.expiring_soon.slice(0, 5).map((j) => `
+                  <div class="d-flex justify-between align-center" style="padding:8px 10px; background: var(--warning-bg); border-radius: var(--radius-sm); font-size:0.86rem;">
+                    <div>
+                      <strong>${escapeHtml(j.title)}</strong>
+                      <div style="font-size:0.78rem; color: var(--text-muted);">Hạn: ${formatDate(j.deadline)}</div>
+                    </div>
+                    <span class="badge badge-danger">${j.days_left === 0 ? 'Hôm nay' : `Còn ${j.days_left} ngày`}</span>
+                  </div>
+                `).join("")}
+              </div>`
+          }
         </div>
-        <button class="btn btn-secondary btn-sm" onclick="switchTab('manage-jobs')">Kiểm tra ngay</button>
+
+        <div class="card" style="margin-bottom: 0; border-color: ${dash.overdue_applications.length ? 'var(--danger-border)' : 'var(--border)'};">
+          <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-hourglass-half" style="color: var(--danger);"></i> Hồ sơ chưa xử lý quá 3 ngày</div>
+            <span class="badge badge-danger">${dash.overdue_applications.length}</span>
+          </div>
+          ${dash.overdue_applications.length === 0
+            ? `<p style="color: var(--text-muted); font-size: 0.88rem;">Tất cả hồ sơ đều được xử lý kịp thời.</p>`
+            : `<div style="display:flex; flex-direction:column; gap:8px;">
+                ${dash.overdue_applications.slice(0, 5).map((a) => `
+                  <div class="d-flex justify-between align-center" style="padding:8px 10px; background: var(--danger-bg); border-radius: var(--radius-sm); font-size:0.86rem;">
+                    <div>
+                      <strong>${escapeHtml(a.candidate_name)}</strong>
+                      <div style="font-size:0.78rem; color: var(--text-muted);">${escapeHtml(a.job_title)}</div>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" onclick="recruiterAppJobFilter='${a.job_id}'; switchTab('candidate-apps')">
+                      Quá ${a.days_waiting} ngày &rarr;
+                    </button>
+                  </div>
+                `).join("")}
+              </div>`
+          }
+        </div>
       </div>
     ` : ""}
 
+    <div class="chart-grid-2">
+      <div class="card" style="margin-bottom: 0;">
+        <div class="card-header">
+          <div class="card-title"><i class="fa-solid fa-filter"></i> Phễu xử lý hồ sơ</div>
+        </div>
+        <div class="funnel-list">
+          ${funnelRows.map((r) => `
+            <div class="funnel-row">
+              <div class="funnel-meta">
+                <span>${r.label}</span>
+                <strong>${r.val}</strong>
+              </div>
+              <div class="funnel-track">
+                <div class="funnel-fill ${r.cls}" style="width: ${Math.round((r.val / maxFunnel) * 100)}%;"></div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 0;">
+        <div class="card-header">
+          <div class="card-title"><i class="fa-solid fa-building"></i> Thông tin doanh nghiệp</div>
+          <button class="btn btn-secondary btn-sm" onclick="switchTab('company-profile')">Chỉnh sửa</button>
+        </div>
+        <p style="font-weight: 600; font-size: 1.05rem; margin-bottom: 6px;">${escapeHtml(recruiterCompany.name)}</p>
+        <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 12px;">
+          ${escapeHtml(recruiterCompany.address || "Chưa cập nhật địa chỉ")}
+        </p>
+        <div class="d-flex gap-2" style="flex-wrap: wrap;">
+          <button class="btn btn-primary btn-sm" onclick="switchTab('candidate-apps')">
+            <i class="fa-solid fa-users"></i> Xử lý hồ sơ (${dash.cnt_submitted + dash.cnt_viewed})
+          </button>
+          <button class="btn btn-secondary btn-sm" onclick="switchTab('manage-jobs')">
+            <i class="fa-solid fa-list-check"></i> Quản lý tin (${dash.total_jobs})
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-header">
-        <div class="card-title"><i class="fa-solid fa-list-check"></i> Tin tuyển dụng gần đây (${escapeHtml(recruiterCompany.name)})</div>
+        <div class="card-title"><i class="fa-solid fa-chart-column"></i> Hiệu quả theo từng tin tuyển dụng</div>
         <button class="btn btn-secondary btn-sm" onclick="switchTab('manage-jobs')">Quản lý tất cả &rarr;</button>
       </div>
-      ${recruiterJobs.length === 0
+      ${dash.job_stats.length === 0
         ? `<p style="color: var(--text-muted); font-size: 0.9rem;">Bạn chưa có tin tuyển dụng nào. Hãy bấm <strong>Đăng tin mới</strong> để bắt đầu!</p>`
         : `<div class="table-responsive">
             <table>
               <thead>
                 <tr>
-                  <th>Tiêu đề</th>
-                  <th>Địa điểm</th>
-                  <th>Hạn nộp</th>
+                  <th>Tiêu đề tin</th>
                   <th>Trạng thái</th>
+                  <th>Hạn nộp</th>
+                  <th>Lượt xem</th>
+                  <th>Hồ sơ</th>
+                  <th>Chờ xử lý</th>
+                  <th>Phỏng vấn</th>
+                  <th>Trúng tuyển</th>
                 </tr>
               </thead>
               <tbody>
-                ${recruiterJobs.slice(0, 5).map((j) => {
+                ${dash.job_stats.slice(0, 8).map((j) => {
                   const st = JOB_STATUS_NAMES[j.status] || { label: j.status, badge: "badge-neutral" };
                   return `
                     <tr>
                       <td><strong>${escapeHtml(j.title)}</strong></td>
-                      <td>${escapeHtml(j.location_name)}</td>
-                      <td>${formatDate(j.deadline)}</td>
                       <td><span class="badge ${st.badge}">${st.label}</span></td>
+                      <td>${formatDate(j.deadline)}</td>
+                      <td>${j.view_count}</td>
+                      <td><strong>${j.total_applications}</strong></td>
+                      <td><span class="badge ${j.pending_count > 0 ? 'badge-warning' : 'badge-neutral'}">${j.pending_count}</span></td>
+                      <td>${j.interview_count}</td>
+                      <td><span class="badge badge-success">${j.hired_count}</span></td>
                     </tr>
                   `;
                 }).join("")}
@@ -207,6 +304,15 @@ async function renderRecruiterViews(tabId, container, title, subtitle, actions) 
       }
     </div>
   `;
+}
+
+async function exportRecruiterReport(format) {
+  const ext = format === "pdf" ? "pdf" : "xlsx";
+  try {
+    await apiDownload(`/api/recruiter/reports/export?format=${format}`, `bao_cao_tuyen_dung.${ext}`);
+  } catch (err) {
+    alert("Lỗi xuất báo cáo: " + err.message);
+  }
 }
 
 // --- TRIS-43: Hồ sơ công ty ---

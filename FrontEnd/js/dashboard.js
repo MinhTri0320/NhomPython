@@ -21,9 +21,10 @@ const ROLE_MENUS = {
   ],
   ADMIN: [
     { id: "overview", label: "Tổng quan hệ thống", icon: "fa-chart-line" },
-    { id: "moderate-jobs", label: "Phê duyệt tin tuyển dụng", icon: "fa-shield-halved" },
+    { id: "moderate-jobs", label: "Quản lý & duyệt tin", icon: "fa-shield-halved" },
     { id: "manage-users", label: "Quản lý người dùng", icon: "fa-users-gear" },
-    { id: "system-logs", label: "Nhật ký & Cảnh báo", icon: "fa-triangle-exclamation" },
+    { id: "manage-catalog", label: "Ngành nghề & Địa điểm", icon: "fa-tags" },
+    { id: "system-logs", label: "Xử lý vi phạm & Cảnh báo", icon: "fa-triangle-exclamation" },
   ]
 };
 
@@ -86,6 +87,9 @@ async function initDashboard() {
   }
 
   buildSidebarMenu(currentUser.role);
+  if (typeof initNotificationCenter === "function") {
+    initNotificationCenter("notificationBellWrap");
+  }
 
   const hash = window.location.hash.replace("#", "");
   switchTab(hash || "overview");
