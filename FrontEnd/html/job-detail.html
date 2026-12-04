@@ -83,6 +83,33 @@
     </div>
   </div>
 
+  <!-- MODAL: BÁO CÁO VI PHẠM TIN TUYỂN DỤNG (TRIS-134) -->
+  <div class="modal-overlay" id="reportModal">
+    <div class="modal-content" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3 class="card-title"><i class="fa-solid fa-flag" style="color: var(--danger);"></i> Báo cáo tin tuyển dụng vi phạm</h3>
+        <button class="modal-close" type="button" onclick="closeReportModal()">&times;</button>
+      </div>
+      <div id="reportModalMsg" class="msg"></div>
+      <form id="reportForm">
+        <div class="form-group">
+          <label class="form-label">Tin tuyển dụng đang báo cáo</label>
+          <input type="text" class="form-control" id="reportJobTitle" disabled>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Lý do vi phạm (tối thiểu 5 ký tự) <span style="color:var(--danger)">*</span></label>
+          <textarea class="form-control" id="reportReasonInput" rows="4" minlength="5" maxlength="500" placeholder="VD: Thông tin mức lương không trung thực, có dấu hiệu thu phí ứng viên..." required></textarea>
+        </div>
+        <div class="d-flex justify-between" style="margin-top: 20px;">
+          <button type="button" class="btn btn-secondary" onclick="closeReportModal()">Hủy</button>
+          <button type="submit" id="reportSubmitBtn" class="btn btn-danger">
+            <i class="fa-solid fa-paper-plane"></i> Gửi báo cáo
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <footer class="site-footer">
     <div class="container footer-bottom">
       &copy; 2026 Nhóm Python - Hệ thống Quản lý Tuyển dụng & Theo dõi Hồ sơ ứng tuyển.
@@ -325,27 +352,54 @@
       }
     });
 
-    async function reportCurrentJob() {
+    function reportCurrentJob() {
       if (!getToken()) {
-        alert("Vui lòng đăng nhập để báo cáo tin tuyển dụng vi phạm!");
-        window.location.href = "login.html";
+        if (confirm("Bạn cần đăng nhập để báo cáo tin tuyển dụng vi phạm. Chuyển sang trang đăng nhập?")) {
+          window.location.href = "login.html";
+        }
         return;
       }
-      const reason = prompt("Nhập lý do báo cáo tin tuyển dụng vi phạm (tối thiểu 5 ký tự):");
-      if (!reason || reason.trim().length < 5) {
-        if (reason !== null) alert("Lý do báo cáo phải có ít nhất 5 ký tự.");
+      if (!currentJob) return;
+      document.getElementById("reportJobTitle").value = currentJob.title || "";
+      document.getElementById("reportReasonInput").value = "";
+      document.getElementById("reportModalMsg").style.display = "none";
+      document.getElementById("reportModal").classList.add("show");
+    }
+
+    function closeReportModal() {
+      document.getElementById("reportModal").classList.remove("show");
+    }
+
+    document.getElementById("reportForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentJob) return;
+      const reason = document.getElementById("reportReasonInput").value.trim();
+      const msgEl = document.getElementById("reportModalMsg");
+      const btn = document.getElementById("reportSubmitBtn");
+
+      if (reason.length < 5) {
+        showMessage(msgEl, "Lý do báo cáo phải có ít nhất 5 ký tự.", false);
         return;
       }
+
+      btn.disabled = true;
+      const orig = btn.innerHTML;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang gửi...';
+
       try {
         await api(`/api/jobs/${currentJob.id}/report`, {
           method: "POST",
-          body: JSON.stringify({ reason: reason.trim() }),
+          body: JSON.stringify({ reason }),
         });
+        closeReportModal();
         showMessage(document.getElementById("jobDetailMsg"), "Đã gửi báo cáo vi phạm tới Admin. Cảm ơn bạn đã phản hồi!", true);
       } catch (err) {
-        showMessage(document.getElementById("jobDetailMsg"), err.message, false);
+        showMessage(msgEl, err.message, false);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
       }
-    }
+    });
   </script>
 </body>
 </html>

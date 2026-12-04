@@ -1,7 +1,7 @@
 """Nghiệp vụ thống kê cho Dashboard Nhà tuyển dụng & Admin (TRIS-115, TRIS-119)."""
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from models.application import Application
@@ -104,7 +104,7 @@ def get_recruiter_dashboard(db: Session, recruiter: User, trigger_alerts: bool =
             )
         )
 
-    total_apps = len(apps)
+    total_apps = sum(1 for a in apps if a.status != "WITHDRAWN")
     hired_rate = round(100.0 * cnt["HIRED"] / total_apps, 2) if total_apps > 0 else 0.0
 
     return RecruiterDashboardOut(
@@ -154,24 +154,41 @@ def get_admin_dashboard(db: Session) -> AdminDashboardOut:
     open_reports = db.scalar(select(func.count(JobReport.id)).where(JobReport.status == "OPEN")) or 0
     total_reports = db.scalar(select(func.count(JobReport.id))) or 0
 
-    # Thống kê theo ngành nghề (v_category_stats)
+    # Thống kê theo ngành nghề (SQL GROUP BY thay vì nạp toàn bộ bảng vào RAM)
     categories = list(db.scalars(select(Category).order_by(Category.id)).all())
-    all_jobs = list(db.scalars(select(Job)).all())
-    all_apps = list(db.scalars(select(Application)).all())
 
-    job_cat_map = {j.id: j.category_id for j in all_jobs}
+    job_agg_rows = db.execute(
+        select(
+            Job.category_id,
+            func.count(Job.id),
+            func.sum(case((Job.status == "APPROVED", 1), else_=0)),
+        ).group_by(Job.category_id)
+    ).all()
+    job_agg = {row[0]: (int(row[1] or 0), int(row[2] or 0)) for row in job_agg_rows}
+
+    app_agg_rows = db.execute(
+        select(
+            Job.category_id,
+            func.count(Application.id),
+            func.sum(case((Application.status == "HIRED", 1), else_=0)),
+        )
+        .join(Job, Application.job_id == Job.id)
+        .group_by(Job.category_id)
+    ).all()
+    app_agg = {row[0]: (int(row[1] or 0), int(row[2] or 0)) for row in app_agg_rows}
+
     cat_stats: list[CategoryStatItem] = []
     for cat in categories:
-        c_jobs = [j for j in all_jobs if j.category_id == cat.id]
-        c_apps = [a for a in all_apps if job_cat_map.get(a.job_id) == cat.id]
+        tot_j, act_j = job_agg.get(cat.id, (0, 0))
+        tot_a, tot_h = app_agg.get(cat.id, (0, 0))
         cat_stats.append(
             CategoryStatItem(
                 category_id=cat.id,
                 category_name=cat.name,
-                total_jobs=len(c_jobs),
-                active_jobs=sum(1 for j in c_jobs if j.status == "APPROVED"),
-                total_applications=len(c_apps),
-                total_hired=sum(1 for a in c_apps if a.status == "HIRED"),
+                total_jobs=tot_j,
+                active_jobs=act_j,
+                total_applications=tot_a,
+                total_hired=tot_h,
             )
         )
 

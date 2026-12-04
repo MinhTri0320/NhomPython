@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 # =====================================================================
@@ -201,6 +201,19 @@ class JobReportHandleIn(BaseModel):
     status: Literal["RESOLVED", "DISMISSED"]
     job_action: Literal["NONE", "HIDE_JOB", "CLOSE_JOB", "REJECT_JOB"] = "NONE"
     note: str | None = Field(default=None, max_length=500)
+
+
+class AdminJobStatusIn(BaseModel):
+    status: Literal["APPROVED", "HIDDEN", "CLOSED", "REJECTED"]
+    reason: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def check_reason(self) -> "AdminJobStatusIn":
+        if self.reason is not None:
+            self.reason = self.reason.strip() or None
+        if self.status == "REJECTED" and not self.reason:
+            raise ValueError("Vui lòng nhập lý do từ chối tin tuyển dụng")
+        return self
 
 
 class JobReportOut(BaseModel):

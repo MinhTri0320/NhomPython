@@ -31,7 +31,7 @@ from services.fileService import UPLOAD_ROOT, ensure_upload_dirs
 
 ensure_upload_dirs()
 
-app = FastAPI(title="Hệ thống quản lý tuyển dụng", version="0.3.0")
+app = FastAPI(title="Hệ thống quản lý tuyển dụng", version="0.4.0")
 
 app.add_middleware(
     CORSMiddleware,

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from models.catalog import Category, Location
 from models.company import Company
 from models.job import Job, JobModeration, JobPosition, JobRequirement
+from models.role import ADMIN, Role
 from models.user import User
 from schemas.job import (
     JobCreateIn,
@@ -170,6 +171,13 @@ def create_job(db: Session, user: User, data: JobCreateIn) -> Job:
         ))
     if initial_status == "PENDING":
         db.add(JobModeration(job_id=job.id, status="PENDING"))
+        _notify_admins(
+            db,
+            title=f"Tin mới chờ duyệt: {job.title}",
+            content=f"{company.name} vừa gửi tin tuyển dụng '{job.title}' chờ phê duyệt.",
+            ref_type="JOB",
+            ref_id=job.id,
+        )
 
     db.commit()
     db.refresh(job)
@@ -197,10 +205,24 @@ def update_job(db: Session, user: User, job_id: int, data: JobUpdateIn) -> Job:
         if job.status != "PENDING":
             job.status = "PENDING"
             db.add(JobModeration(job_id=job.id, status="PENDING"))
+            _notify_admins(
+                db,
+                title=f"Tin chờ duyệt lại: {job.title}",
+                content=f"Tin tuyển dụng '{job.title}' vừa được cập nhật và gửi duyệt lại.",
+                ref_type="JOB",
+                ref_id=job.id,
+            )
     elif job.status in ("APPROVED", "REJECTED"):
         # Sửa tin đã duyệt/bị từ chối -> chuyển sang chờ duyệt lại hoặc nháp
         job.status = "PENDING"
         db.add(JobModeration(job_id=job.id, status="PENDING"))
+        _notify_admins(
+            db,
+            title=f"Tin chờ duyệt lại: {job.title}",
+            content=f"Tin tuyển dụng '{job.title}' vừa được chỉnh sửa và cần duyệt lại.",
+            ref_type="JOB",
+            ref_id=job.id,
+        )
 
     db.commit()
     db.refresh(job)
@@ -228,6 +250,13 @@ def change_job_status(db: Session, user: User, job_id: int, new_status: str) -> 
     job.status = new_status
     if new_status == "PENDING":
         db.add(JobModeration(job_id=job.id, status="PENDING"))
+        _notify_admins(
+            db,
+            title=f"Tin mới chờ duyệt: {job.title}",
+            content=f"Tin tuyển dụng '{job.title}' đã được gửi lên hàng đợi kiểm duyệt.",
+            ref_type="JOB",
+            ref_id=job.id,
+        )
     elif new_status == "CLOSED":
         job.closed_at = datetime.now()
 
@@ -328,13 +357,36 @@ def delete_requirement(db: Session, user: User, job_id: int, req_id: int) -> Non
     db.commit()
 
 
-# ---------------------------------------------------------------- Admin kiểm duyệt (TRIS-59)
+# ---------------------------------------------------------------- Admin kiểm duyệt & quản lý tin (TRIS-59, TRIS-134)
 
-def list_admin_jobs(db: Session, status: str | None = None) -> list[Job]:
+def _notify_admins(db: Session, title: str, content: str, ref_type: str, ref_id: int) -> None:
+    admins = db.scalars(
+        select(User).join(Role).where(Role.code == ADMIN, User.is_active.is_(True))
+    ).all()
+    for adm in admins:
+        notificationService.create_notification(
+            db,
+            user_id=adm.id,
+            noti_type="SYSTEM",
+            title=title,
+            content=content,
+            ref_type=ref_type,
+            ref_id=ref_id,
+        )
+
+
+def list_admin_jobs(db: Session, status: str | None = None, keyword: str | None = None) -> list[Job]:
     priority = case((Job.status == "PENDING", 0), else_=1)
-    stmt = select(Job).order_by(priority, Job.created_at.desc(), Job.id.desc())
+    stmt = (
+        select(Job)
+        .join(Company, Job.company_id == Company.id)
+        .order_by(priority, Job.created_at.desc(), Job.id.desc())
+    )
     if status and status.strip():
         stmt = stmt.where(Job.status == status.strip().upper())
+    if keyword and keyword.strip():
+        kw = f"%{keyword.strip()}%"
+        stmt = stmt.where(or_(Job.title.ilike(kw), Company.name.ilike(kw), Job.description.ilike(kw)))
     return list(db.scalars(stmt).all())
 
 
@@ -389,3 +441,55 @@ def moderate_job(db: Session, admin: User, job_id: int, data: JobModerateIn) -> 
     db.commit()
     db.refresh(job)
     return job
+
+
+def admin_update_job_status(
+    db: Session, admin: User, job_id: int, new_status: str, reason: str | None = None
+) -> Job:
+    """Admin trực tiếp thay đổi trạng thái tin tuyển dụng (APPROVED/HIDDEN/CLOSED/REJECTED)."""
+    if new_status in ("APPROVED", "REJECTED"):
+        return moderate_job(db, admin, job_id, JobModerateIn(status=new_status, reason=reason))
+
+    job = db.get(Job, job_id)
+    if job is None:
+        raise AppError(404, "Không tìm thấy tin tuyển dụng")
+    if job.status == "DRAFT":
+        raise AppError(400, "Tin đang ở trạng thái Bản nháp")
+
+    now = datetime.now()
+    job.status = new_status
+    if new_status == "CLOSED":
+        job.closed_at = now
+
+    if job.company:
+        action_text = "tạm ẩn" if new_status == "HIDDEN" else "đóng"
+        reason_text = f" Lý do: {reason}" if reason else ""
+        notificationService.create_notification(
+            db,
+            user_id=job.company.owner_id,
+            noti_type="SYSTEM",
+            title=f"Tin tuyển dụng đã bị {action_text}: {job.title}",
+            content=f"Quản trị viên đã {action_text} tin '{job.title}'.{reason_text}",
+            ref_type="JOB",
+            ref_id=job.id,
+        )
+    db.commit()
+    db.refresh(job)
+    return job
+
+
+def admin_delete_job(db: Session, _admin: User, job_id: int) -> None:
+    """Admin xóa trực tiếp một tin tuyển dụng khỏi hệ thống."""
+    job = db.get(Job, job_id)
+    if job is None:
+        raise AppError(404, "Không tìm thấy tin tuyển dụng")
+    if job.company:
+        notificationService.create_notification(
+            db,
+            user_id=job.company.owner_id,
+            noti_type="SYSTEM",
+            title=f"Tin tuyển dụng đã bị xóa: {job.title}",
+            content=f"Quản trị viên đã xóa tin tuyển dụng '{job.title}' khỏi hệ thống.",
+        )
+    db.delete(job)
+    db.commit()

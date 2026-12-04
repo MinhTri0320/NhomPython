@@ -3,6 +3,7 @@
 // ==========================================================================
 
 let notiCache = [];
+let notiUnreadCount = 0;
 let notiPollTimer = null;
 
 const NOTI_ICON_MAP = {
@@ -98,10 +99,11 @@ async function refreshUnreadCount() {
 }
 
 function updateUnreadBadge(count) {
+  notiUnreadCount = Math.max(0, Number(count) || 0);
   const badge = document.getElementById("notiBadge");
   if (!badge) return;
-  if (count > 0) {
-    badge.textContent = count > 99 ? "99+" : String(count);
+  if (notiUnreadCount > 0) {
+    badge.textContent = notiUnreadCount > 99 ? "99+" : String(notiUnreadCount);
     badge.classList.remove("hidden");
   } else {
     badge.classList.add("hidden");
@@ -161,8 +163,7 @@ async function handleNotificationClick(notiId) {
     try {
       await api(`/api/notifications/${notiId}/read`, { method: "PATCH" });
       item.is_read = true;
-      const unread = notiCache.filter((n) => !n.is_read).length;
-      updateUnreadBadge(unread);
+      updateUnreadBadge(Math.max(0, notiUnreadCount - 1));
       renderNotificationList();
     } catch {
       // ignore
@@ -179,8 +180,14 @@ async function handleNotificationClick(notiId) {
     targetTab = "applications";
   } else if (["NEW_APPLICATION", "APPLICATION_PENDING"].includes(item.type) && role === "RECRUITER") {
     targetTab = "candidate-apps";
-  } else if (["JOB_EXPIRING", "JOB_APPROVED", "JOB_REJECTED"].includes(item.type) && role === "RECRUITER") {
+  } else if (["JOB_EXPIRING", "JOB_APPROVED", "JOB_REJECTED", "SYSTEM"].includes(item.type) && role === "RECRUITER") {
     targetTab = "manage-jobs";
+  } else if (role === "ADMIN") {
+    if ((item.title || "").toLowerCase().includes("báo cáo vi phạm")) {
+      targetTab = "system-logs";
+    } else if (item.ref_type === "JOB") {
+      targetTab = "moderate-jobs";
+    }
   }
 
   if (typeof switchTab === "function") {

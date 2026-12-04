@@ -30,7 +30,7 @@ FrontEnd/
 | 1 | Khởi tạo, CSDL, CI, đăng ký, xác thực email, đăng nhập, refresh token, đăng xuất, đổi mật khẩu, quên và đặt lại mật khẩu, phân quyền RBAC | Hoàn thành 100% |
 | 2 | Hồ sơ ứng viên, học vấn/kinh nghiệm/kỹ năng, CV (PDF/DOCX), hồ sơ công ty, đăng/sửa/ẩn/đóng/xóa tin, vị trí & yêu cầu, Admin duyệt tin | Hoàn thành 100% |
 | 3 | Tìm kiếm, lọc việc làm, phân trang, nộp hồ sơ, theo dõi lịch sử, rút đơn, xem CV & xử lý hồ sơ | Hoàn thành 100% |
-| 4 | Thông báo, cảnh báo, thống kê, quản trị Admin | Sprint tiếp theo (đã có CSDL & UI) |
+| 4 | Thông báo, cảnh báo, thống kê, xuất Excel/PDF, quản trị Admin | Hoàn thành 100% |
 | 5 | Kiểm thử, UAT, triển khai | Chưa làm |
 
 ## Cài đặt (mỗi thành viên làm trên máy mình)
@@ -107,6 +107,22 @@ Admin mặc định: `admin@example.com` / `Admin@123` (đổi trong `.env` trư
 | POST | `/api/candidate/applications/{id}/withdraw` | Rút đơn ứng tuyển (TRIS-87) | Ứng viên |
 | GET | `/api/recruiter/applications` · `/{id}` · `/{id}/cv` | Danh sách hồ sơ theo từng tin & xem CV ứng viên (TRIS-91) | Nhà tuyển dụng |
 | PATCH | `/api/recruiter/applications/{id}/status` | Cập nhật trạng thái hồ sơ + ghi chú / lý do từ chối (TRIS-95) | Nhà tuyển dụng |
+
+## API Sprint 4
+
+| Method | Đường dẫn | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/api/notifications` · `/unread-count` | Lấy danh sách thông báo & đếm số chưa đọc (TRIS-111) | Đã đăng nhập |
+| PATCH | `/api/notifications/{id}/read` · `/read-all` | Đánh dấu 1 hoặc tất cả thông báo đã đọc (TRIS-111) | Đã đăng nhập |
+| POST | `/api/notifications/check-alerts` | Quét cảnh báo tin sắp hết hạn & hồ sơ quá hạn (TRIS-103, 107) | NTD / Admin |
+| GET | `/api/recruiter/dashboard` | Thống kê hiệu quả tuyển dụng & cảnh báo NTD (TRIS-115) | Nhà tuyển dụng |
+| GET | `/api/recruiter/reports/export` | Xuất báo cáo NTD ra Excel (.xlsx) hoặc PDF (TRIS-123) | Nhà tuyển dụng |
+| GET | `/api/admin/dashboard` | Thống kê toàn hệ thống & theo ngành nghề (TRIS-119) | Admin |
+| GET | `/api/admin/reports/export` | Xuất báo cáo Admin ra Excel (.xlsx) hoặc PDF (TRIS-123) | Admin |
+| GET / PATCH | `/api/admin/users` · `/{id}` · `/{id}/status` · `/{id}/role` | Xem, tìm kiếm, khóa/mở & đổi vai trò người dùng (TRIS-126) | Admin |
+| GET / POST / PUT / DELETE | `/api/admin/categories` · `/locations` | Quản lý danh mục ngành nghề & địa điểm (TRIS-130) | Admin |
+| GET / PATCH / DELETE | `/api/admin/jobs` · `/{id}/status` · `/{id}` | Tìm kiếm, ẩn, đóng, xóa trực tiếp tin tuyển dụng (TRIS-134) | Admin |
+| POST / GET / PATCH | `/api/jobs/{id}/report` · `/api/admin/reports` · `/{id}` | Gửi và xử lý báo cáo vi phạm tin tuyển dụng (TRIS-134) | Đã ĐN / Admin |
 
 ## Email khi phát triển
 

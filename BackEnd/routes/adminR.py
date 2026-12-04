@@ -15,6 +15,7 @@ from schemas.auth import AdminStatsOut, MessageOut, UserOut
 from schemas.job import JobModerateIn, JobOut
 from schemas.sprint4 import (
     AdminDashboardOut,
+    AdminJobStatusIn,
     AdminUserDetailOut,
     AdminUserRoleIn,
     CatalogItemAdminOut,
@@ -120,11 +121,12 @@ def export_admin_report(
 @router.get("/jobs", response_model=list[JobOut])
 def list_admin_jobs(
     status: str | None = None,
+    keyword: str | None = None,
     db: Session = Depends(get_db),
     _admin: User = Depends(require_roles(ADMIN)),
 ):
-    """Danh sách tin tuyển dụng phục vụ kiểm duyệt (ưu tiên PENDING lên đầu)."""
-    return [JobOut.from_job(j, include_moderations=True) for j in jobService.list_admin_jobs(db, status)]
+    """Danh sách tin tuyển dụng phục vụ kiểm duyệt & quản lý (ưu tiên PENDING lên đầu)."""
+    return [JobOut.from_job(j, include_moderations=True) for j in jobService.list_admin_jobs(db, status, keyword)]
 
 
 @router.get("/jobs/{job_id}", response_model=JobOut)
@@ -146,6 +148,31 @@ def moderate_job(
 ):
     """Duyệt (APPROVED) hoặc từ chối (REJECTED kèm lý do) tin tuyển dụng."""
     return JobOut.from_job(jobService.moderate_job(db, admin, job_id, data), include_moderations=True)
+
+
+@router.patch("/jobs/{job_id}/status", response_model=JobOut)
+def update_admin_job_status(
+    job_id: int,
+    data: AdminJobStatusIn,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(ADMIN)),
+):
+    """Admin trực tiếp ẩn (HIDDEN), đóng (CLOSED), duyệt hoặc từ chối tin tuyển dụng."""
+    return JobOut.from_job(
+        jobService.admin_update_job_status(db, admin, job_id, data.status, data.reason),
+        include_moderations=True,
+    )
+
+
+@router.delete("/jobs/{job_id}", response_model=MessageOut)
+def delete_admin_job(
+    job_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(ADMIN)),
+):
+    """Admin xóa trực tiếp một tin tuyển dụng."""
+    jobService.admin_delete_job(db, admin, job_id)
+    return MessageOut(message="Đã xóa tin tuyển dụng")
 
 
 # --- Quản lý danh mục ngành nghề & địa điểm (TRIS-130) ---

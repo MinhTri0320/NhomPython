@@ -3,7 +3,7 @@ from datetime import datetime
 import re
 import unicodedata
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from models.application import Application
@@ -11,7 +11,8 @@ from models.catalog import Category, Location
 from models.company import Company
 from models.job import Job
 from models.report import JobReport
-from models.role import Role
+from models.role import ADMIN, Role
+from models.token import RefreshToken
 from models.user import User
 from schemas.sprint4 import (
     AdminUserDetailOut,
@@ -80,6 +81,15 @@ def get_user_detail(db: Session, user_id: int) -> AdminUserDetailOut:
     )
 
 
+def _revoke_user_refresh_tokens(db: Session, user_id: int) -> None:
+    """Thu hồi toàn bộ refresh token đang hoạt động của người dùng."""
+    db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=datetime.now())
+    )
+
+
 def toggle_user_status(db: Session, admin: User, user_id: int) -> User:
     if user_id == admin.id:
         raise AppError(400, "Không thể tự khóa tài khoản Admin của chính mình")
@@ -88,6 +98,8 @@ def toggle_user_status(db: Session, admin: User, user_id: int) -> User:
         raise AppError(404, "Không tìm thấy người dùng")
 
     user.is_active = not user.is_active
+    if not user.is_active:
+        _revoke_user_refresh_tokens(db, user.id)
     db.commit()
     db.refresh(user)
     return user
@@ -107,6 +119,7 @@ def change_user_role(db: Session, admin: User, user_id: int, new_role_code: str)
     if user.role_id != role.id:
         old_role = user.role.code
         user.role_id = role.id
+        _revoke_user_refresh_tokens(db, user.id)
         notificationService.create_notification(
             db,
             user_id=user.id,
@@ -265,6 +278,10 @@ def create_job_report(db: Session, reporter: User, job_id: int, data: JobReportC
     job = db.get(Job, job_id)
     if not job:
         raise AppError(404, "Không tìm thấy tin tuyển dụng")
+    if job.status != "APPROVED":
+        raise AppError(400, "Chỉ có thể báo cáo tin tuyển dụng đang hiển thị công khai")
+    if job.company and job.company.owner_id == reporter.id:
+        raise AppError(400, "Bạn không thể tự báo cáo tin tuyển dụng của công ty mình")
 
     existing_open = db.scalar(
         select(JobReport).where(
@@ -283,6 +300,22 @@ def create_job_report(db: Session, reporter: User, job_id: int, data: JobReportC
         status="OPEN",
     )
     db.add(report)
+    db.flush()
+
+    admins = db.scalars(
+        select(User).join(Role).where(Role.code == ADMIN, User.is_active.is_(True))
+    ).all()
+    for adm in admins:
+        notificationService.create_notification(
+            db,
+            user_id=adm.id,
+            noti_type="SYSTEM",
+            title=f"Báo cáo vi phạm mới: {job.title}",
+            content=f"{reporter.full_name} báo cáo tin '{job.title}' vi phạm: {data.reason}",
+            ref_type="JOB",
+            ref_id=job.id,
+        )
+
     db.commit()
     db.refresh(report)
     return report

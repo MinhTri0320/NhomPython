@@ -158,41 +158,68 @@ def _find_unicode_font() -> str | None:
     return None
 
 
+def _compute_col_widths(headers: list[str], rows: list[list[object]], total_w: float) -> list[float]:
+    """Tính độ rộng từng cột theo tỷ lệ độ dài nội dung để tránh tràn chữ."""
+    n = max(1, len(headers))
+    weights: list[float] = []
+    for idx in range(n):
+        max_len = len(str(headers[idx]))
+        for row in rows[:50]:
+            if idx < len(row) and row[idx] is not None:
+                max_len = max(max_len, min(36, len(str(row[idx]))))
+        weights.append(float(max(4, max_len)))
+    sum_w = sum(weights) or float(n)
+    return [round(total_w * w / sum_w, 2) for w in weights]
+
+
+def _clip_cell_text(text: object, col_w_mm: float) -> str:
+    raw = "" if text is None else str(text)
+    max_chars = max(5, int(col_w_mm / 2.1))
+    if len(raw) <= max_chars:
+        return raw
+    return raw[: max_chars - 1] + "…"
+
+
 def build_pdf_bytes(title: str, subtitle: str, sections: list[tuple[str, list[str], list[list[object]]]]) -> bytes:
-    """Tạo file PDF báo cáo (ưu tiên fpdf2 Unicode, fallback PDF 1.4 thuần)."""
+    """Tạo file PDF báo cáo (ưu tiên fpdf2 Unicode khổ ngang A4, fallback PDF 1.4 thuần)."""
     try:
         from fpdf import FPDF  # type: ignore
 
         font_path = _find_unicode_font()
         if font_path:
-            pdf = FPDF()
-            pdf.set_auto_page_break(auto=True, margin=14)
+            pdf = FPDF(orientation="L", unit="mm", format="A4")
+            pdf.set_auto_page_break(auto=True, margin=12)
+            pdf.set_margins(12, 12, 12)
             pdf.add_page()
-            pdf.add_font("UniFont", "", font_path, uni=True)
-            pdf.set_font("UniFont", size=16)
-            pdf.cell(0, 10, title, ln=1)
-            pdf.set_font("UniFont", size=10)
+            pdf.add_font("UniFont", "", font_path)
+            printable_w = pdf.w - pdf.l_margin - pdf.r_margin
+
+            pdf.set_font("UniFont", size=15)
+            pdf.cell(0, 9, title, new_x="LMARGIN", new_y="NEXT")
+            pdf.set_font("UniFont", size=9)
             pdf.set_text_color(100, 116, 139)
-            pdf.cell(0, 6, subtitle, ln=1)
-            pdf.ln(4)
+            pdf.cell(0, 6, subtitle, new_x="LMARGIN", new_y="NEXT")
+            pdf.ln(3)
 
             for sec_title, headers, rows in sections:
                 pdf.set_text_color(15, 23, 42)
-                pdf.set_font("UniFont", size=12)
-                pdf.cell(0, 8, sec_title, ln=1)
-                pdf.set_font("UniFont", size=9)
-                col_w = max(20, int(185 / max(1, len(headers))))
+                pdf.set_font("UniFont", size=11)
+                pdf.cell(0, 8, sec_title, new_x="LMARGIN", new_y="NEXT")
+                pdf.set_font("UniFont", size=8)
+
+                col_widths = _compute_col_widths(headers, rows, printable_w)
                 pdf.set_fill_color(37, 99, 235)
                 pdf.set_text_color(255, 255, 255)
-                for h in headers:
-                    pdf.cell(col_w, 7, str(h)[:22], border=1, fill=True)
+                for h, w in zip(headers, col_widths):
+                    pdf.cell(w, 7, _clip_cell_text(h, w), border=1, fill=True)
                 pdf.ln()
+
                 pdf.set_text_color(15, 23, 42)
                 for row in rows:
-                    for val in row:
-                        pdf.cell(col_w, 6, str(val if val is not None else "")[:22], border=1)
+                    for val, w in zip(row, col_widths):
+                        pdf.cell(w, 6, _clip_cell_text(val, w), border=1)
                     pdf.ln()
-                pdf.ln(5)
+                pdf.ln(4)
             return bytes(pdf.output())
     except Exception:
         pass
@@ -294,11 +321,11 @@ def export_recruiter_report(db: Session, recruiter: User, fmt: str) -> tuple[byt
 
     if fmt == "pdf":
         content = build_pdf_bytes(
-            "BAO CAO TUYEN DUNG - NHA TUYEN DUNG",
-            f"Nguoi xuat: {recruiter.full_name} ({recruiter.email}) | Ngay: {now_str}",
+            "BÁO CÁO TUYỂN DỤNG - NHÀ TUYỂN DỤNG",
+            f"Người xuất: {recruiter.full_name} ({recruiter.email}) | Ngày: {now_str}",
             [
-                ("1. Tong quan hieu qua tuyen dung", summary_headers, summary_rows),
-                ("2. Chi tiet theo tin tuyen dung", job_headers, job_rows),
+                ("1. Tổng quan hiệu quả tuyển dụng", summary_headers, summary_rows),
+                ("2. Chi tiết theo tin tuyển dụng", job_headers, job_rows),
             ],
         )
         return content, "bao_cao_tuyen_dung.pdf", "application/pdf"
@@ -343,11 +370,11 @@ def export_admin_report(db: Session, admin: User, fmt: str) -> tuple[bytes, str,
 
     if fmt == "pdf":
         content = build_pdf_bytes(
-            "BAO CAO THONG KE TOAN HE THONG - ADMIN",
-            f"Nguoi xuat: {admin.full_name} ({admin.email}) | Ngay: {now_str}",
+            "BÁO CÁO THỐNG KÊ TOÀN HỆ THỐNG - ADMIN",
+            f"Người xuất: {admin.full_name} ({admin.email}) | Ngày: {now_str}",
             [
-                ("1. Tong quan he thong", overview_headers, overview_rows),
-                ("2. Thong ke theo nganh nghe", cat_headers, cat_rows),
+                ("1. Tổng quan hệ thống", overview_headers, overview_rows),
+                ("2. Thống kê theo ngành nghề", cat_headers, cat_rows),
             ],
         )
         return content, "bao_cao_he_thong_admin.pdf", "application/pdf"

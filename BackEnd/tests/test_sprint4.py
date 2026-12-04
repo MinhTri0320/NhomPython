@@ -21,14 +21,16 @@ from models.catalog import Category, Location
 from models.company import Company
 from models.job import Job
 from models.role import ADMIN, CANDIDATE, RECRUITER, Role
+from models.token import RefreshToken
 from models.user import User
 from schemas.sprint4 import (
+    AdminJobStatusIn,
     AdminUserRoleIn,
     CatalogItemIn,
     JobReportCreateIn,
     JobReportHandleIn,
 )
-from services import adminService, exportService, notificationService, statsService
+from services import adminService, exportService, jobService, notificationService, statsService
 from services.errors import AppError
 
 
@@ -61,6 +63,11 @@ class Sprint4SchemaAndExportTest(unittest.TestCase):
         self.assertEqual(h.job_action, "HIDE_JOB")
         with self.assertRaises(ValidationError):
             JobReportHandleIn(status="OPEN")
+
+    def test_admin_job_status_in_validation(self):
+        self.assertEqual(AdminJobStatusIn(status="HIDDEN").status, "HIDDEN")
+        with self.assertRaises(ValidationError):
+            AdminJobStatusIn(status="REJECTED", reason="   ")
 
     def test_build_xlsx_bytes_hop_le(self):
         data = exportService.build_xlsx_bytes([
@@ -192,11 +199,17 @@ class Sprint4ServiceIntegrationTest(unittest.TestCase):
         with self.assertRaises(AppError):
             adminService.delete_category(self.db, self.cat.id)  # đang có job
 
-        # Báo cáo vi phạm & xử lý ẩn tin
+        # Báo cáo vi phạm & xử lý ẩn tin (Admin nhận thông báo mới)
+        with self.assertRaises(AppError):
+            adminService.create_job_report(
+                self.db, self.recruiter, self.job.id, JobReportCreateIn(reason="Tự báo cáo tin mình")
+            )
+
         rep = adminService.create_job_report(
             self.db, self.candidate, self.job.id, JobReportCreateIn(reason="Thông tin lương không đúng thực tế")
         )
         self.assertEqual(rep.status, "OPEN")
+        self.assertEqual(notificationService.get_unread_count(self.db, self.admin), 1)
 
         handled = adminService.handle_report(
             self.db,
@@ -207,6 +220,45 @@ class Sprint4ServiceIntegrationTest(unittest.TestCase):
         self.assertEqual(handled.status, "RESOLVED")
         self.db.refresh(self.job)
         self.assertEqual(self.job.status, "HIDDEN")
+
+        # Không thể báo cáo tin không ở trạng thái APPROVED
+        with self.assertRaises(AppError):
+            adminService.create_job_report(
+                self.db, self.candidate, self.job.id, JobReportCreateIn(reason="Báo cáo tin đang ẩn")
+            )
+
+    def test_token_revocation_direct_job_actions_and_withdrawn_stats(self):
+        rt = RefreshToken(
+            user_id=self.candidate.id,
+            token_hash="a" * 64,
+            expires_at=datetime.now() + timedelta(days=7),
+        )
+        self.db.add(rt)
+        self.db.commit()
+
+        # Khóa user phải thu hồi refresh token
+        adminService.toggle_user_status(self.db, self.admin, self.candidate.id)
+        self.db.refresh(rt)
+        self.assertIsNotNone(rt.revoked_at)
+
+        # Đơn WITHDRAWN không tính vào total_applications của NTD
+        withdrawn_app = Application(
+            job_id=self.job.id,
+            candidate_id=self.admin.id,
+            cv_snapshot_path="cvs/w.pdf",
+            status="WITHDRAWN",
+        )
+        self.db.add(withdrawn_app)
+        self.db.commit()
+        dash = statsService.get_recruiter_dashboard(self.db, self.recruiter, trigger_alerts=False)
+        self.assertEqual(dash.total_applications, 1)
+        self.assertEqual(dash.cnt_withdrawn, 1)
+
+        # Admin trực tiếp đóng và xóa tin
+        closed_job = jobService.admin_update_job_status(self.db, self.admin, self.job.id, "CLOSED")
+        self.assertEqual(closed_job.status, "CLOSED")
+        jobService.admin_delete_job(self.db, self.admin, self.job.id)
+        self.assertIsNone(self.db.get(Job, self.job.id))
 
 
 if __name__ == "__main__":

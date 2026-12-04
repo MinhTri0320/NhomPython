@@ -3,7 +3,11 @@
 // ==========================================================================
 
 let adminJobFilterStatus = "PENDING";
+let adminJobKeyword = "";
 let adminJobsCache = [];
+let adminUsersCache = [];
+let adminCatalogCache = [];
+let adminReportsCache = [];
 let adminUserKeyword = "";
 let adminUserRoleFilter = "";
 let adminUserActiveFilter = "";
@@ -88,6 +92,7 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
       const qStr = qs.toString() ? "?" + qs.toString() : "";
 
       const users = await api("/api/admin/users" + qStr);
+      adminUsersCache = users;
       const tbody = document.getElementById("userTableBody");
       const countEl = document.getElementById("adminUserCount");
       if (countEl) countEl.innerHTML = `Tìm thấy <strong>${users.length}</strong> người dùng`;
@@ -116,7 +121,7 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
                <button class="btn btn-secondary btn-sm" onclick="openUserDetailModal(${u.id})" title="Xem chi tiết">
                  <i class="fa-regular fa-eye"></i>
                </button>
-               <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal(${u.id}, '${escapeHtml(u.full_name)}', '${u.role}')" title="Đổi vai trò">
+               <button class="btn btn-outline btn-sm" onclick="openChangeRoleModal(${u.id})" title="Đổi vai trò">
                  <i class="fa-solid fa-user-tag"></i> Đổi vai trò
                </button>
                <button class="btn ${u.is_active ? 'btn-danger' : 'btn-success'} btn-sm" onclick="toggleUserStatus(${u.id})">
@@ -161,6 +166,7 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
     try {
       const endpoint = adminCatalogSubTab === "categories" ? "/api/admin/categories" : "/api/admin/locations";
       items = await api(endpoint);
+      adminCatalogCache = items;
     } catch (err) {
       container.innerHTML = `<div class="msg error" style="display:flex;">Không tải được danh mục: ${escapeHtml(err.message)}</div>`;
       return;
@@ -205,10 +211,10 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
                     </td>
                     <td>
                       <div class="d-flex gap-2">
-                        <button class="btn btn-secondary btn-sm" onclick='openCatalogModal("${adminCatalogSubTab}", ${JSON.stringify(it)})'>
+                        <button class="btn btn-secondary btn-sm" onclick="openCatalogModal('${adminCatalogSubTab}', ${it.id})">
                           <i class="fa-solid fa-pen"></i> Sửa
                         </button>
-                        <button class="btn btn-danger btn-sm" onclick="deleteCatalogItem('${adminCatalogSubTab}', ${it.id}, '${escapeHtml(it.name)}')" ${it.job_count > 0 ? 'disabled title="Đang có tin sử dụng, hãy dùng Sửa để Ẩn"' : ''}>
+                        <button class="btn btn-danger btn-sm" onclick="deleteCatalogItem('${adminCatalogSubTab}', ${it.id})" ${it.job_count > 0 ? 'disabled title="Đang có tin sử dụng, hãy dùng Sửa để Ẩn"' : ''}>
                           <i class="fa-solid fa-trash"></i>
                         </button>
                       </div>
@@ -239,7 +245,10 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
     container.innerHTML = `<div class="card text-center" style="padding: 36px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách kiểm duyệt...</div>`;
 
     try {
-      const q = adminJobFilterStatus ? `?status=${encodeURIComponent(adminJobFilterStatus)}` : "";
+      const qs = new URLSearchParams();
+      if (adminJobFilterStatus) qs.set("status", adminJobFilterStatus);
+      if (adminJobKeyword) qs.set("keyword", adminJobKeyword);
+      const q = qs.toString() ? "?" + qs.toString() : "";
       adminJobsCache = await api("/api/admin/jobs" + q);
     } catch (err) {
       container.innerHTML = `<div class="msg error" style="display:flex;">Không tải được danh sách tin: ${escapeHtml(err.message)}</div>`;
@@ -257,12 +266,15 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
 
     container.innerHTML = `
       <div class="card">
-        <div class="filter-bar">
-          <div class="d-flex align-center gap-2">
-            <label style="font-size: 0.9rem; font-weight: 600;">Trạng thái:</label>
+        <div class="filter-bar" style="gap: 10px; flex-wrap: wrap;">
+          <div class="d-flex align-center gap-2" style="flex: 1; min-width: 240px; flex-wrap: wrap;">
+            <input type="text" id="adminJobSearch" class="form-control" style="max-width: 260px; padding: 6px 12px;" placeholder="Tìm theo tiêu đề hoặc công ty..." value="${escapeHtml(adminJobKeyword)}">
             <select class="form-select" style="width: auto; padding: 6px 12px;" id="adminJobFilter">
               ${filterOpts.map((o) => `<option value="${o.val}" ${adminJobFilterStatus === o.val ? 'selected' : ''}>${o.label}</option>`).join("")}
             </select>
+            <button class="btn btn-primary btn-sm" id="adminJobFilterBtn">
+              <i class="fa-solid fa-magnifying-glass"></i> Lọc
+            </button>
           </div>
           <div style="font-size: 0.85rem; color: var(--text-muted);">Tìm thấy <strong>${adminJobsCache.length}</strong> tin tuyển dụng</div>
         </div>
@@ -300,9 +312,23 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
                         <td>${formatDate(j.deadline)}</td>
                         <td><span class="badge ${st.badge}">${st.label}</span></td>
                         <td>
-                          <button class="btn btn-primary btn-sm" onclick="openModerateJobModal(${j.id})">
-                            <i class="fa-solid fa-magnifying-glass"></i> Xem & Xử lý
-                          </button>
+                          <div class="d-flex gap-2" style="flex-wrap: wrap;">
+                            <button class="btn btn-primary btn-sm" onclick="openModerateJobModal(${j.id})">
+                              <i class="fa-solid fa-magnifying-glass"></i> Xem & Xử lý
+                            </button>
+                            ${j.status === 'APPROVED' ? `
+                              <button class="btn btn-secondary btn-sm" onclick="adminChangeJobStatus(${j.id}, 'HIDDEN')" title="Tạm ẩn tin"><i class="fa-solid fa-eye-slash"></i></button>
+                            ` : ""}
+                            ${j.status === 'HIDDEN' ? `
+                              <button class="btn btn-success btn-sm" onclick="adminChangeJobStatus(${j.id}, 'APPROVED')" title="Hiện lại tin"><i class="fa-solid fa-eye"></i></button>
+                            ` : ""}
+                            ${j.status !== 'CLOSED' && j.status !== 'DRAFT' ? `
+                              <button class="btn btn-secondary btn-sm" onclick="adminChangeJobStatus(${j.id}, 'CLOSED')" title="Đóng tin"><i class="fa-solid fa-lock"></i></button>
+                            ` : ""}
+                            <button class="btn btn-danger btn-sm" onclick="adminDeleteJob(${j.id})" title="Xóa tin">
+                              <i class="fa-solid fa-trash"></i>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     `;
@@ -314,9 +340,15 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
       </div>
     `;
 
-    document.getElementById("adminJobFilter")?.addEventListener("change", (e) => {
-      adminJobFilterStatus = e.target.value;
+    const applyJobFilter = () => {
+      adminJobKeyword = document.getElementById("adminJobSearch")?.value.trim() || "";
+      adminJobFilterStatus = document.getElementById("adminJobFilter")?.value || "";
       switchTab("moderate-jobs");
+    };
+    document.getElementById("adminJobFilter")?.addEventListener("change", applyJobFilter);
+    document.getElementById("adminJobFilterBtn")?.addEventListener("click", applyJobFilter);
+    document.getElementById("adminJobSearch")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") applyJobFilter();
     });
     return;
   }
@@ -339,6 +371,7 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
     try {
       const q = adminReportFilterStatus ? `?status=${encodeURIComponent(adminReportFilterStatus)}` : "";
       reports = await api("/api/admin/reports" + q);
+      adminReportsCache = reports;
     } catch (err) {
       container.innerHTML = `<div class="msg error" style="display:flex;">Không tải được báo cáo vi phạm: ${escapeHtml(err.message)}</div>`;
       return;
@@ -409,7 +442,7 @@ async function renderAdminViews(tabId, container, title, subtitle, actions) {
                               <i class="fa-regular fa-eye"></i>
                             </button>
                             ${r.status === "OPEN" ? `
-                              <button class="btn btn-primary btn-sm" onclick="openHandleReportModal(${r.id}, '${escapeHtml(r.job_title)}', '${escapeHtml(r.reason)}')">
+                              <button class="btn btn-primary btn-sm" onclick="openHandleReportModal(${r.id})">
                                 <i class="fa-solid fa-gavel"></i> Xử lý
                               </button>
                             ` : `<span style="font-size: 0.78rem; color: var(--text-muted);">${escapeHtml(r.handler_name || "")}</span>`}
@@ -649,18 +682,20 @@ async function openUserDetailModal(userId) {
   }
 }
 
-function openChangeRoleModal(userId, fullName, currentRole) {
+function openChangeRoleModal(userId) {
+  const user = adminUsersCache.find((u) => u.id === userId);
+  if (!user) return;
   openAppModal(
     `<i class="fa-solid fa-user-tag"></i> Đổi vai trò tài khoản #${userId}`,
     `
       <div id="roleChangeMsg" class="msg"></div>
-      <p style="margin-bottom: 14px; font-size: 0.92rem;">Chọn vai trò mới cho tài khoản <strong>${escapeHtml(fullName)}</strong>:</p>
+      <p style="margin-bottom: 14px; font-size: 0.92rem;">Chọn vai trò mới cho tài khoản <strong>${escapeHtml(user.full_name)}</strong>:</p>
       <div class="form-group">
         <label class="form-label">Vai trò</label>
         <select class="form-select" id="newRoleSelect">
-          <option value="CANDIDATE" ${currentRole === "CANDIDATE" ? "selected" : ""}>Ứng viên (CANDIDATE)</option>
-          <option value="RECRUITER" ${currentRole === "RECRUITER" ? "selected" : ""}>Nhà tuyển dụng (RECRUITER)</option>
-          <option value="ADMIN" ${currentRole === "ADMIN" ? "selected" : ""}>Quản trị viên (ADMIN)</option>
+          <option value="CANDIDATE" ${user.role === "CANDIDATE" ? "selected" : ""}>Ứng viên (CANDIDATE)</option>
+          <option value="RECRUITER" ${user.role === "RECRUITER" ? "selected" : ""}>Nhà tuyển dụng (RECRUITER)</option>
+          <option value="ADMIN" ${user.role === "ADMIN" ? "selected" : ""}>Quản trị viên (ADMIN)</option>
         </select>
       </div>
       <div class="d-flex justify-between mt-3">
@@ -690,7 +725,8 @@ async function submitChangeUserRole(userId) {
 }
 
 // --- TRIS-130: Modal Thêm/Sửa danh mục ---
-function openCatalogModal(kind, item = null) {
+function openCatalogModal(kind, itemId = null) {
+  const item = itemId ? adminCatalogCache.find((c) => c.id === itemId) : null;
   const isCat = kind === "categories";
   const label = isCat ? "ngành nghề" : "địa điểm";
   openAppModal(
@@ -746,7 +782,9 @@ async function submitCatalogModal(kind, id) {
   }
 }
 
-async function deleteCatalogItem(kind, id, name) {
+async function deleteCatalogItem(kind, id) {
+  const item = adminCatalogCache.find((c) => c.id === id);
+  const name = item ? item.name : "#" + id;
   if (!confirm(`Bạn có chắc chắn muốn xóa '${name}' không?`)) return;
   const base = kind === "categories" ? "/api/admin/categories" : "/api/admin/locations";
   try {
@@ -758,14 +796,16 @@ async function deleteCatalogItem(kind, id, name) {
 }
 
 // --- TRIS-134: Modal Xử lý báo cáo vi phạm ---
-function openHandleReportModal(reportId, jobTitle, reason) {
+function openHandleReportModal(reportId) {
+  const report = adminReportsCache.find((r) => r.id === reportId);
+  if (!report) return;
   openAppModal(
     `<i class="fa-solid fa-gavel"></i> Xử lý báo cáo vi phạm #${reportId}`,
     `
       <div id="repModalMsg" class="msg"></div>
       <div style="background: var(--secondary-light); padding: 12px; border-radius: var(--radius-sm); margin-bottom: 14px; font-size: 0.9rem;">
-        <div><strong>Tin tuyển dụng:</strong> ${escapeHtml(jobTitle)}</div>
-        <div style="margin-top: 4px;"><strong>Lý do báo cáo:</strong> ${escapeHtml(reason)}</div>
+        <div><strong>Tin tuyển dụng:</strong> ${escapeHtml(report.job_title)}</div>
+        <div style="margin-top: 4px;"><strong>Lý do báo cáo:</strong> ${escapeHtml(report.reason)}</div>
       </div>
       <div class="form-group">
         <label class="form-label">Quyết định xử lý</label>
@@ -891,24 +931,84 @@ async function openModerateJobModal(jobId) {
 
       ${job.status !== 'DRAFT' ? `
         <div class="form-group">
-          <label class="form-label">Lý do (bắt buộc nếu Từ chối tin)</label>
-          <textarea class="form-control" id="moderateReason" rows="2" placeholder="Nhập lý do từ chối hoặc ghi chú kiểm duyệt..."></textarea>
+          <label class="form-label">Lý do / Ghi chú (bắt buộc nếu Từ chối tin)</label>
+          <textarea class="form-control" id="moderateReason" rows="2" placeholder="Nhập lý do từ chối hoặc ghi chú quản trị..."></textarea>
         </div>
-        <div class="d-flex justify-between mt-3">
-          <button type="button" class="btn btn-secondary" onclick="closeAppModal()">Đóng</button>
+        <div class="d-flex justify-between mt-3" style="flex-wrap: wrap; gap: 10px;">
+          <div class="d-flex gap-2" style="flex-wrap: wrap;">
+            <button type="button" class="btn btn-secondary" onclick="closeAppModal()">Đóng</button>
+            ${job.status === 'APPROVED' ? `
+              <button type="button" class="btn btn-secondary" onclick="adminChangeJobStatus(${job.id}, 'HIDDEN', true)">
+                <i class="fa-solid fa-eye-slash"></i> Ẩn tin
+              </button>
+            ` : ""}
+            ${job.status === 'HIDDEN' ? `
+              <button type="button" class="btn btn-success" onclick="adminChangeJobStatus(${job.id}, 'APPROVED', true)">
+                <i class="fa-solid fa-eye"></i> Hiện lại
+              </button>
+            ` : ""}
+            ${job.status !== 'CLOSED' ? `
+              <button type="button" class="btn btn-secondary" onclick="adminChangeJobStatus(${job.id}, 'CLOSED', true)">
+                <i class="fa-solid fa-lock"></i> Đóng tin
+              </button>
+            ` : ""}
+            <button type="button" class="btn btn-danger" onclick="adminDeleteJob(${job.id}, true)">
+              <i class="fa-solid fa-trash"></i> Xóa tin
+            </button>
+          </div>
           <div class="d-flex gap-2">
             <button type="button" class="btn btn-danger" onclick="submitJobModeration(${job.id}, 'REJECTED')">
               <i class="fa-solid fa-xmark"></i> Từ chối tin
             </button>
             <button type="button" class="btn btn-success" onclick="submitJobModeration(${job.id}, 'APPROVED')">
-              <i class="fa-solid fa-check"></i> Phê duyệt hiển thị
+              <i class="fa-solid fa-check"></i> Phê duyệt
             </button>
           </div>
         </div>
       ` : `<div class="msg error" style="display:flex;">Tin đang ở trạng thái Bản nháp, nhà tuyển dụng chưa gửi duyệt.</div>`}
     `,
-    "740px"
+    "780px"
   );
+}
+
+async function adminChangeJobStatus(jobId, newStatus, fromModal = false) {
+  const reasonEl = fromModal ? document.getElementById("moderateReason") : null;
+  const reason = reasonEl ? reasonEl.value.trim() || null : null;
+  const labels = {
+    HIDDEN: "tạm ẩn tin tuyển dụng này",
+    APPROVED: "hiển thị lại tin tuyển dụng này",
+    CLOSED: "đóng tin tuyển dụng này",
+  };
+  if (!confirm(`Bạn chắc chắn muốn ${labels[newStatus] || newStatus}?`)) return;
+  try {
+    await api(`/api/admin/jobs/${jobId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: newStatus, reason }),
+    });
+    if (fromModal) closeAppModal();
+    if (currentTab === "moderate-jobs" || currentTab === "system-logs") switchTab(currentTab);
+  } catch (err) {
+    if (fromModal) {
+      showMessage(document.getElementById("modMsg"), err.message, false);
+    } else {
+      alert("Lỗi: " + err.message);
+    }
+  }
+}
+
+async function adminDeleteJob(jobId, fromModal = false) {
+  if (!confirm("Bạn có chắc chắn muốn XÓA VĨNH VIỄN tin tuyển dụng #" + jobId + " không?")) return;
+  try {
+    await api(`/api/admin/jobs/${jobId}`, { method: "DELETE" });
+    if (fromModal) closeAppModal();
+    if (currentTab === "moderate-jobs" || currentTab === "system-logs") switchTab(currentTab);
+  } catch (err) {
+    if (fromModal) {
+      showMessage(document.getElementById("modMsg"), err.message, false);
+    } else {
+      alert("Lỗi: " + err.message);
+    }
+  }
 }
 
 async function submitJobModeration(jobId, decision) {
