@@ -16,7 +16,7 @@ BackEnd/
   routes/           khai báo API (đuôi R)
   schemas/          dữ liệu vào / ra
   services/         nghiệp vụ (đăng nhập, token, gửi email)
-  db/               schema.sql + setup_db.py
+  db/               schema.sql + setup_db.py + seed_jobs.py
   tests/            unit test
   app.py            file chạy chính
 FrontEnd/
@@ -33,28 +33,78 @@ FrontEnd/
 | 4      | Thông báo, cảnh báo, thống kê, xuất Excel/PDF, quản trị Admin                                                                             | Hoàn thành 100% |
 | 5      | Kiểm thử, UAT, triển khai                                                                                                                 | Đã kiểm thử     |
 
-## Cài đặt (mỗi thành viên làm trên máy mình)
+## Cài đặt & Kết nối BackEnd - Database (trên máy mới)
 
-Cần: Python 3.10+, XAMPP (hoặc MySQL 8) đã **Start MySQL**.
+Yêu cầu: **Python 3.10+**, **XAMPP** (hoặc MySQL 8.0+), **VS Code** (khuyên cài extension **Live Server**).
+
+### Bước 1: Bật MySQL và tải mã nguồn
+
+1. Mở **XAMPP Control Panel** → bấm **Start** tại dòng **MySQL** (chờ chuyển màu xanh, cổng mặc định `3306`).
+2. Clone dự án về máy và vào thư mục `BackEnd`:
 
 ```bash
 git clone https://github.com/MinhTri0320/NhomPython.git
 cd NhomPython/BackEnd
+```
 
+### Bước 2: Tạo môi trường ảo Python & Cấu hình kết nối (`.env`)
+
+```bash
 python -m venv venv
-venv\Scripts\activate                 # macOS/Linux: source venv/bin/activate
+.\venv\Scripts\Activate.ps1
+```
+
+Lưu ý nếu gặp lỗi ở bước `.\venv\Scripts\Activate.ps1`:
+
+- Nếu PowerShell báo lỗi running scripts is disabled khi chạy `Activate.ps1`, chạy trước lệnh: `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` rồi kích hoạt lại.
+- Máy bạn hiện đang dùng Python 3.15. Nếu `pip install` báo lỗi biên dịch các gói như `pydantic / bcrypt / cryptography` (do bản 3.15 quá mới chưa có sẵn file wheel), hãy cài thêm Python 3.11 hoặc 3.12 rồi tạo lại `venv` bằng bản đó.
+
+```bash
+
 pip install -r requirements.txt
 
 copy .env.example .env                # macOS/Linux: cp .env.example .env
-python db/setup_db.py                 # tạo CSDL (XÓA dữ liệu cũ nếu đã có)
-python test.py                        # kiểm tra kết nối
-python -m unittest discover -s tests -t . -v   # chạy unit test
-
-uvicorn app:app --reload              # API: http://127.0.0.1:8000  (tài liệu: /docs)
 ```
 
-Mở thư mục `NhomPython` bằng VS Code, cài extension **Live Server**, bấm chuột phải `FrontEnd/html/login.html` → _Open with Live Server_.
-Admin mặc định: `admin@example.com` / `Admin@123` (đổi trong `.env` trước khi chạy `setup_db.py`).
+Mở file `BackEnd/.env` kiểm tra thông số kết nối MySQL (mặc định khớp với XAMPP):
+
+- `DB_HOST=localhost`, `DB_PORT=3306`, `DB_USER=root`, `DB_PASSWORD=` (để trống nếu XAMPP không đặt mật khẩu), `DB_NAME=recruitment`.
+- Tài khoản Admin mặc định được tạo bởi `.env`: `ADMIN_EMAIL=admin@example.com`, `ADMIN_PASSWORD=Admin@123`.
+
+### Bước 3: Khởi tạo 23 bảng CSDL & nạp 23 việc làm mẫu + 8 công ty đối tác
+
+Đứng tại thư mục `BackEnd` (đã bật `venv`) và chạy lần lượt:
+
+```bash
+# 1. Tạo CSDL 'recruitment' gồm 23 bảng + 5 Views + 10 ngành nghề + 10 địa điểm + tài khoản Admin
+python db/setup_db.py
+
+# 2. Nạp 8 tài khoản Nhà tuyển dụng/Công ty đối tác (mật khẩu mặc định: Recruiter@123)
+#    và 23 tin tuyển dụng mẫu (APPROVED) phủ đủ 10 ngành nghề
+python db/seed_jobs.py
+```
+
+> **Lưu ý quan trọng:**
+>
+> - `db/setup_db.py` chạy `db/schema.sql` (có `DROP DATABASE IF EXISTS recruitment`) nên chỉ chạy **lần đầu** hoặc khi muốn **làm mới toàn bộ dữ liệu**.
+> - `db/seed_jobs.py` chạy an toàn nhiều lần (idempotent): chỉ thêm công ty/tin chưa tồn tại, không xóa hay ghi đè dữ liệu hiện có.
+
+### Bước 4: Kiểm tra kết nối & Chạy BackEnd / FrontEnd
+
+```bash
+python test.py                                 # Kiểm tra kết nối MySQL
+python -m unittest discover -s tests -t . -v   # Chạy toàn bộ unit test (tùy chọn)
+
+uvicorn app:app --reload                       # Khởi động BackEnd tại http://127.0.0.1:8000 (Docs: /docs)
+```
+
+Mở thư mục `NhomPython` bằng **VS Code** → bấm chuột phải vào `FrontEnd/html/index.html` (hoặc `login.html`) → chọn **Open with Live Server**.
+
+### Khi tắt máy / tắt XAMPP và mở lại ở những lần sau
+
+- Chỉ cần bật lại **MySQL** trong XAMPP → vào thư mục `BackEnd`, bật `venv` → chạy `uvicorn app:app --reload` → mở lại trang web bằng Live Server. **Không** cần chạy lại `setup_db.py`.
+- Nếu muốn mang toàn bộ dữ liệu đã nhập từ máy này sang máy khác: dùng **phpMyAdmin** (bật thêm Apache trong XAMPP → `http://localhost/phpmyadmin`) **Export** database `recruitment` ra file `.sql`, copy kèm thư mục `BackEnd/uploads/` (ảnh/logo/CV) sang máy mới rồi **Import** lại.
+- Hoặc nếu muốn sử dụng sẵn database `recruitment` đã tạo sẵn các jobs thì mở thư mục `docs` ra file sql database sử dụng để test đồ án nằm ở trong đó.
 
 ## API Sprint 1
 
