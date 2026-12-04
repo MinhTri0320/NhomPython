@@ -104,7 +104,7 @@ Mở thư mục `NhomPython` bằng **VS Code** → bấm chuột phải vào `F
 
 - Chỉ cần bật lại **MySQL** trong XAMPP → vào thư mục `BackEnd`, bật `venv` → chạy `uvicorn app:app --reload` → mở lại trang web bằng Live Server. **Không** cần chạy lại `setup_db.py`.
 - Nếu muốn mang toàn bộ dữ liệu đã nhập từ máy này sang máy khác: dùng **phpMyAdmin** (bật thêm Apache trong XAMPP → `http://localhost/phpmyadmin`) **Export** database `recruitment` ra file `.sql`, copy kèm thư mục `BackEnd/uploads/` (ảnh/logo/CV) sang máy mới rồi **Import** lại.
-- Hoặc nếu muốn sử dụng sẵn database `recruitment` đã tạo sẵn các jobs thì mở thư mục `docs` ra file sql database sử dụng để test đồ án nằm ở trong đó.
+- Hoặc nếu muốn sử dụng sẵn database `recruitment` đã tạo sẵn các jobs thì mở thư mục `docs` ra để lấy file sql database dùng để test đồ án và copy thêm folder uploads ném vào thư mục Backend để có dữ liệu ảnh và tệp tin.
 
 ## API Sprint 1
 
